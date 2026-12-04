@@ -3,6 +3,8 @@
 #include "gltfloader/gltfloader.h"
 #include "openglwidget.h"
 
+#include "camera.hpp"
+
 #include <QElapsedTimer>
 #include <QOpenGLBuffer>
 #include <QOpenGLShaderProgram>
@@ -31,14 +33,15 @@ private:
     GLint lightColorUniform_ = -1;
 
     GLint modelUniform_ = -1;
-    GLint viewUniform_ = -1;
-    GLint projectionUniform_ = -1;
+    GLint viewProjUniform_ = -1;
 
-    QElapsedTimer timer_;
+    QElapsedTimer Timer;
+    double Time, DeltaTime;
+
+    QSet<int> PressedKeys;
 
     QMatrix4x4 model_;
-    QMatrix4x4 view_;
-    QMatrix4x4 projection_;
+    camera Camera;
 
     std::unique_ptr<GltfModel> gltfmodel_;
 
@@ -52,6 +55,8 @@ private:
 
 public:
     void keyPressEvent(QKeyEvent *Event) final;
+    void keyReleaseEvent(QKeyEvent *Event) final;
+
     void mousePressEvent(QMouseEvent *Event) final;
     void mouseMoveEvent(QMouseEvent *Event) final;
     void wheelEvent(QWheelEvent *Event) final;

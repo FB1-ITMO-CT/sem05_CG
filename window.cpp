@@ -1,8 +1,10 @@
 #include "window.h"
 
 #include <array>
-#include <QLabel>
 #include <iostream>
+
+#include <QLabel>
+#include <QGuiApplication>
 
 Window::Window()
 {
@@ -53,8 +55,7 @@ void Window::onInit()
 
     // Configure uniforms
     modelUniform_ = program_->uniformLocation("model");
-    viewUniform_ = program_->uniformLocation("view");
-    projectionUniform_ = program_->uniformLocation("projection");
+    viewProjUniform_ = program_->uniformLocation("view_proj");
 
     viewPosUniform_ = program_->uniformLocation("view_pos");
     lightPosUniform_ = program_->uniformLocation("light_pos");
@@ -63,7 +64,7 @@ void Window::onInit()
     program_->setUniformValue(lightColorUniform_, QVector3D(1.0f, 1.0f, 0.8f));
 
     // Start timer for animation (if needed)
-    timer_.start();
+    Timer.start();
 
     // Еnable depth test and face culling
     glEnable(GL_DEPTH_TEST);
@@ -75,27 +76,42 @@ void Window::onInit()
 
 void Window::onRender()
 {
+    {
+        double OldTime = Time;
+        Time = Timer.nsecsElapsed() / 1'000'000'000.0;
+        DeltaTime = Time - OldTime;
+    }
+
+    {
+        const double pressedW = PressedKeys.contains(Qt::Key_W) ? 1.0 : 0.0;
+        const double pressedS = PressedKeys.contains(Qt::Key_S) ? 1.0 : 0.0;
+        const double pressedD = PressedKeys.contains(Qt::Key_D) ? 1.0 : 0.0;
+        const double pressedA = PressedKeys.contains(Qt::Key_A) ? 1.0 : 0.0;
+
+        const double DiffFw = pressedW - pressedS;
+        const double DiffR  = pressedD - pressedA;
+
+        if (DiffFw || DiffR)
+            Camera.Move(DiffFw * 8, DiffR * 8, DeltaTime);
+    }
+
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     model_.setToIdentity();
-    model_.translate(0, 0, -1.5);
-    model_.rotate(90, 1, 0, 0);
-
-    view_.setToIdentity();
+    // model_.translate(0, 0, -1.5);
+    // model_.rotate(90, 1, 0, 0);
 
     // Bind shader program
     program_->bind();
 
     // Update uniform values
     program_->setUniformValue(modelUniform_, model_);
-    program_->setUniformValue(viewUniform_, view_);
-    program_->setUniformValue(projectionUniform_, projection_);
+    program_->setUniformValue(viewProjUniform_, Camera.GetWorld());
 
-    program_->setUniformValue(viewPosUniform_, view_.inverted().column(3).toVector3D());
+    program_->setUniformValue(viewPosUniform_, Camera.GetPosition());
 
     if (animated_) {
-        const float absoluteTime = timer_.elapsed() / 1000.0f;
-        float lightXPos_ = std::sin(absoluteTime * 2.0f);
+        float lightXPos_ = std::sin(Time * 2.0f);
         program_->setUniformValue(lightPosUniform_, QVector3D(lightXPos_, -0.5f, 0.0f));
     }
 
@@ -113,17 +129,35 @@ void Window::onResize(const size_t width, const size_t height)
     glViewport(0, 0, static_cast<GLint>(width), static_cast<GLint>(height));
 
     // Configure matrix
-    const auto aspect = static_cast<float>(width) / static_cast<float>(height);
-    const auto zNear = 0.1f;
-    const auto zFar = 100.0f;
-    const auto fov = 60.0f;
-    projection_.setToIdentity();
-    projection_.perspective(fov, aspect, zNear, zFar);
+    Camera.Resize(width, height);
 }
 
 void Window::keyPressEvent(QKeyEvent *Event)
 {
-    QOpenGLWidget::keyPressEvent(Event);
+    if (Event->isAutoRepeat())
+        return;
+
+    switch (Event->key()) {
+    case Qt::Key_W:
+    case Qt::Key_A:
+    case Qt::Key_S:
+    case Qt::Key_D:
+        PressedKeys.insert(Event->key());
+        break;
+    default:
+        QWidget::keyPressEvent(Event);
+    }
+}
+
+void Window::keyReleaseEvent(QKeyEvent *Event)
+{
+    if (Event->isAutoRepeat())
+        return;
+
+    if (auto It {PressedKeys.find(Event->key())}; It != PressedKeys.end())
+        PressedKeys.erase(It);
+    else
+        QWidget::keyPressEvent(Event);
 }
 
 void Window::mousePressEvent(QMouseEvent *Event)

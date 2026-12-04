@@ -21,6 +21,7 @@ set(PROJECT_SOURCES
         window.cpp
         window.h
         textures/cat.jpg
+        camera.hpp
 )
 
 add_executable(itmo-gl-hw-2026
