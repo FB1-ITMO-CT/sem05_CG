@@ -9,6 +9,9 @@
 #include <QOpenGLTexture>
 #include <QOpenGLVertexArrayObject>
 #include <QWindow>
+#include <QMouseEvent>
+#include <QKeyEvent>
+#include <QWheelEvent>
 
 class Window : public OpenGLWidget
 {
@@ -46,4 +49,13 @@ private:
     std::unique_ptr<QOpenGLShaderProgram> program_;
 
     bool animated_ = true;
+
+public:
+    void keyPressEvent(QKeyEvent *Event) final;
+    void mousePressEvent(QMouseEvent *Event) final;
+    void mouseMoveEvent(QMouseEvent *Event) final;
+    void wheelEvent(QWheelEvent *Event) final;
+
+private:
+    QPointF LastMousePos {NAN, NAN};
 };

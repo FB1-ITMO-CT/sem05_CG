@@ -120,3 +120,30 @@ void Window::onResize(const size_t width, const size_t height)
     projection_.setToIdentity();
     projection_.perspective(fov, aspect, zNear, zFar);
 }
+
+void Window::keyPressEvent(QKeyEvent *Event)
+{
+    QOpenGLWidget::keyPressEvent(Event);
+}
+
+void Window::mousePressEvent(QMouseEvent *Event)
+{
+    QOpenGLWidget::mousePressEvent(Event);
+}
+
+void Window::mouseMoveEvent(QMouseEvent *Event)
+{
+    if (LastMousePos != LastMousePos) // Evil trickery
+        LastMousePos = Event->windowPos();
+
+    // TODO
+
+    QOpenGLWidget::mouseMoveEvent(Event);
+}
+
+void Window::wheelEvent(QWheelEvent *Event)
+{
+    // TODO
+
+    QOpenGLWidget::wheelEvent(Event);
+}
