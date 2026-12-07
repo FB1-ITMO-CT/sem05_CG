@@ -76,16 +76,19 @@ void Window::onRender()
     }
 
     {
-        const double pressedW = PressedKeys.contains(Qt::Key_W) ? 1.0 : 0.0;
-        const double pressedS = PressedKeys.contains(Qt::Key_S) ? 1.0 : 0.0;
-        const double pressedD = PressedKeys.contains(Qt::Key_D) ? 1.0 : 0.0;
-        const double pressedA = PressedKeys.contains(Qt::Key_A) ? 1.0 : 0.0;
+        const double pressedW     = PressedKeys.contains(Qt::Key_W)     ? 1.0 : 0.0;
+        const double pressedS     = PressedKeys.contains(Qt::Key_S)     ? 1.0 : 0.0;
+        const double pressedD     = PressedKeys.contains(Qt::Key_D)     ? 1.0 : 0.0;
+        const double pressedA     = PressedKeys.contains(Qt::Key_A)     ? 1.0 : 0.0;
+        const double pressedShift = PressedKeys.contains(Qt::Key_Shift) ? 1.0 : 0.0;
+        const double pressedSpace = PressedKeys.contains(Qt::Key_Space) ? 1.0 : 0.0;
 
-        const double DiffFw = pressedW - pressedS;
-        const double DiffR  = pressedD - pressedA;
+        const double DiffFw = pressedW     - pressedS;
+        const double DiffR  = pressedD     - pressedA;
+        const double DiffV  = pressedSpace - pressedShift;
 
-        if (DiffFw || DiffR)
-            Camera.Move(DiffFw * 8, DiffR * 8, DeltaTime);
+        if (DiffFw || DiffR || DiffV)
+            Camera.Move(DiffFw * 8, DiffR * 8, DiffV * 8, DeltaTime);
     }
 
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -134,6 +137,8 @@ void Window::keyPressEvent(QKeyEvent *Event)
     case Qt::Key_A:
     case Qt::Key_S:
     case Qt::Key_D:
+    case Qt::Key_Shift:
+    case Qt::Key_Space:
         PressedKeys.insert(Event->key());
         break;
     default:
@@ -149,20 +154,52 @@ void Window::keyReleaseEvent(QKeyEvent *Event)
     if (auto It {PressedKeys.find(Event->key())}; It != PressedKeys.end())
         PressedKeys.erase(It);
     else
-        QWidget::keyPressEvent(Event);
+        QWidget::keyReleaseEvent(Event);
 }
 
 void Window::mousePressEvent(QMouseEvent *Event)
 {
-    QOpenGLWidget::mousePressEvent(Event);
+    switch (Event->button()) {
+    case Qt::MouseButton::LeftButton:
+        PressedKeys.insert(Event->button());
+        break;
+    default:
+        QOpenGLWidget::mousePressEvent(Event);
+    }
+}
+
+void Window::mouseReleaseEvent(QMouseEvent *Event)
+{
+    if (auto It {PressedKeys.find(Event->button())}; It != PressedKeys.end())
+    {
+        MouseMoveState = false;
+        PressedKeys.erase(It);
+    }
+    else
+        QWidget::mouseReleaseEvent(Event);
 }
 
 void Window::mouseMoveEvent(QMouseEvent *Event)
 {
-    if (LastMousePos != LastMousePos) // Evil trickery
-        LastMousePos = Event->windowPos();
+    auto NewPos = Event->globalPos();
 
-    // TODO
+    if (LastMousePos != LastMousePos || !MouseMoveState) // Evil trickery
+    {
+        LastMousePos = NewPos;
+        MouseMoveState = true;
+        return;
+    }
+
+    if (PressedKeys.contains(Qt::MouseButton::LeftButton))
+    {
+        auto Diff = NewPos - LastMousePos;
+        Camera.Rotate(-Diff.rx(), -Diff.ry());
+
+        QCursor::setPos(LastMousePos.toPoint());
+        return;
+    }
+
+    // LastMousePos = NewPos;
 
     QOpenGLWidget::mouseMoveEvent(Event);
 }

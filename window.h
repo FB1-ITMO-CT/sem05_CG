@@ -51,9 +51,12 @@ public:
     void keyReleaseEvent(QKeyEvent *Event) final;
 
     void mousePressEvent(QMouseEvent *Event) final;
+    void mouseReleaseEvent(QMouseEvent *Event) final;
+
     void mouseMoveEvent(QMouseEvent *Event) final;
     void wheelEvent(QWheelEvent *Event) final;
 
 private:
     QPointF LastMousePos {NAN, NAN};
+    bool MouseMoveState = false;
 };

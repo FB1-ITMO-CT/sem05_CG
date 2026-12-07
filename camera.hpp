@@ -77,11 +77,11 @@ public:
     {
         NeedsUpdate = true;
 
-        AngleX = fmod(AngleX + MouseDX / 2000.0 * M_PI, M_PI * 2);
+        AngleX = fmod(AngleX + MouseDX / 2000.0 * M_PI + M_PI * 2, M_PI * 2);
         AngleY = std::clamp(AngleY + MouseDY / 2000.0 * M_PI, -M_PI * 0.5 + 0.01, M_PI * 0.5 - 0.01);
     }
 
-    void Move(double DiffFw, double DiffR, double DeltaTime)
+    void Move(double DiffFw, double DiffR, double DiffV, double DeltaTime)
     {
         NeedsUpdate = true;
 
@@ -100,7 +100,9 @@ public:
             static_cast<float>(CosX)
         };
 
-        Position += (Forward * DiffFw + Right * DiffR) * DeltaTime;
+        auto Up {QVector3D::crossProduct(Right, Forward)};
+
+        Position += (Forward * DiffFw + Right * DiffR + Up * DiffV) * DeltaTime;
     }
 
     void Resize( double NewWidth, double NewHeight )
