@@ -54,14 +54,7 @@ void Window::onInit()
     gltfmodel_->onInit(*program_);
 
     // Configure uniforms
-    modelUniform_ = program_->uniformLocation("model");
-    viewProjUniform_ = program_->uniformLocation("view_proj");
-
-    viewPosUniform_ = program_->uniformLocation("view_pos");
-    lightPosUniform_ = program_->uniformLocation("light_pos");
-    lightColorUniform_ = program_->uniformLocation("light_color");
-
-    program_->setUniformValue(lightColorUniform_, QVector3D(1.0f, 1.0f, 0.8f));
+    program_->setUniformValue(5, QVector3D(1.0f, 1.0f, 0.8f));
 
     // Start timer for animation (if needed)
     Timer.start();
@@ -105,19 +98,18 @@ void Window::onRender()
     program_->bind();
 
     // Update uniform values
-    program_->setUniformValue(modelUniform_, model_);
-    program_->setUniformValue(viewProjUniform_, Camera.GetWorld());
+    program_->setUniformValue(1, Camera.GetWorld());
 
-    program_->setUniformValue(viewPosUniform_, Camera.GetPosition());
+    program_->setUniformValue(6, Camera.GetPosition());
 
     if (animated_) {
         float lightXPos_ = std::sin(Time * 2.0f);
-        program_->setUniformValue(lightPosUniform_, QVector3D(lightXPos_, -0.5f, 0.0f));
+        program_->setUniformValue(4, QVector3D(lightXPos_, -0.5f, 0.0f));
     }
 
     program_->release();
 
-    gltfmodel_->onRender(*program_);
+    gltfmodel_->onRender(*program_, model_);
 
     if (animated_)
         update();

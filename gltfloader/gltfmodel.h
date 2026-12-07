@@ -85,7 +85,7 @@ private:
 
 public:
     void onInit(QOpenGLShaderProgram &program);
-    void onRender(QOpenGLShaderProgram &program);
+    void onRender(QOpenGLShaderProgram &program, const QMatrix4x4 &Transform);
     void translateToCoordinates(GLfloat x = 0.0, GLfloat y = 0.0, GLfloat z = 0.0);
     void fitToBoundingBox(GLfloat maxWidth = 1.0, GLfloat maxHeigth = 1.0, GLfloat maxDepth = 1.0);
 };

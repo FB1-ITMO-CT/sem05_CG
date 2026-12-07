@@ -49,14 +49,14 @@ void GltfModel::onInit(QOpenGLShaderProgram &program)
     ibo_.release();
 }
 
-void GltfModel::onRender(QOpenGLShaderProgram &program)
+void GltfModel::onRender(QOpenGLShaderProgram &program, const QMatrix4x4 &Transform)
 {
     program.bind();
     vao_.bind();
 
     for (auto node : nodes_)
     {
-        program.setUniformValue(u_trs_, node.trs);
+        program.setUniformValue(0, Transform * node.trs);
         void *offset = reinterpret_cast<void *>(node.indexOffset);
         glDrawElements(GL_TRIANGLES, node.indexCount, GL_UNSIGNED_INT, offset);
     }

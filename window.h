@@ -28,13 +28,6 @@ public:
     void onResize(size_t width, size_t height) override;
 
 private:
-    GLint viewPosUniform_ = -1;
-    GLint lightPosUniform_ = -1;
-    GLint lightColorUniform_ = -1;
-
-    GLint modelUniform_ = -1;
-    GLint viewProjUniform_ = -1;
-
     QElapsedTimer Timer;
     double Time, DeltaTime;
 
