@@ -24,16 +24,11 @@ set(PROJECT_SOURCES
         camera.hpp
         frame_buffer.hpp
         opengl_functions.h
+        full_screen_prim.hpp
 )
 
 add_executable(itmo-gl-hw-2026
     ${PROJECT_SOURCES}
-
-    models/christmas_village.glb
-    models/coliseum.glb
-    models/portal_gun.glb
-    shaders/template.fs
-    shaders/template.vs
 
     resources.qrc
     openglwidget.h openglwidget.cpp

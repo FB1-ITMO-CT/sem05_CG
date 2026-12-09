@@ -1,5 +1,6 @@
 #pragma once
 
-#include <QOpenGLExtraFunctions>
+#include <qopenglfunctions.h>
+#include <qopenglextrafunctions.h>
 
 extern QOpenGLExtraFunctions *OpenGLExtraFunctions;

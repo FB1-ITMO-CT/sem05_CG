@@ -50,7 +50,13 @@ public:
             Tex.allocateStorage();
 
             OpenGLExtraFunctions->glFramebufferTexture2D(GL_FRAMEBUFFER, Targets.emplace_back(Target++), GL_TEXTURE_2D, Tex.textureId(), 0);
+
+            Tex.setMinMagFilters(QOpenGLTexture::Nearest, QOpenGLTexture::Nearest);
+            Tex.setWrapMode(QOpenGLTexture::WrapMode::ClampToEdge);
         }
+
+        if (!Targets.empty())
+            OpenGLExtraFunctions->glDrawBuffers((GLsizei)Targets.size(), Targets.data());
 
         if (Depth || Stencil)
         {
@@ -68,9 +74,10 @@ public:
                 OpenGLExtraFunctions->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, Tex.textureId(), 0);
             if (Stencil)
                 OpenGLExtraFunctions->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, Tex.textureId(), 0);
-        }
 
-        OpenGLExtraFunctions->glDrawBuffers((GLsizei)Targets.size(), Targets.data());
+            Tex.setMinMagFilters(QOpenGLTexture::Nearest, QOpenGLTexture::Nearest);
+            Tex.setWrapMode(QOpenGLTexture::WrapMode::ClampToEdge);
+        }
 
         if (OpenGLExtraFunctions->glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
             std::cerr << "Oopsie :D" << std::endl;
@@ -79,9 +86,31 @@ public:
         QOpenGLFramebufferObject::bindDefault();
     }
 
-    void BindAsDst( void )
+    void BindAsDst( bool ClearAll = true )
     {
         FBO->bind();
+
+        if (Depth)
+            OpenGLExtraFunctions->glEnable(GL_DEPTH_TEST);
+        else
+            OpenGLExtraFunctions->glDisable(GL_DEPTH_TEST);
+
+        // Stencil is up to external control
+
+        if (ClearAll)
+        {
+            uint Bits {};
+
+            if (Textures.size() > (Depth || Stencil))
+                Bits |= GL_COLOR_BUFFER_BIT;
+            if (Depth)
+                Bits |= GL_DEPTH_BUFFER_BIT;
+            if (Stencil)
+                Bits |= GL_STENCIL_BUFFER_BIT;
+
+            if (Bits)
+                OpenGLExtraFunctions->glClear(Bits);
+        }
     }
 
     void BindAsSrc( size_t TextureIndex, size_t TargetOffset )

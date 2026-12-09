@@ -5,6 +5,7 @@
 
 #include "camera.hpp"
 #include "frame_buffer.hpp"
+#include "full_screen_prim.hpp"
 
 #include <set>
 
@@ -36,16 +37,16 @@ private:
 
     std::set<int> PressedKeys;
 
-    QMatrix4x4 model_;
     camera Camera;
 
-    std::unique_ptr<GltfModel> gltfmodel_;
+    struct model
+    {
+        QMatrix4x4 Transform;
+        std::optional<GltfModel> Model;
+        std::optional<QOpenGLShaderProgram> Program;
+    };
 
-    QOpenGLBuffer vbo_{QOpenGLBuffer::Type::VertexBuffer};
-    QOpenGLBuffer ibo_{QOpenGLBuffer::Type::IndexBuffer};
-    QOpenGLVertexArrayObject vao_;
-
-    std::unique_ptr<QOpenGLShaderProgram> program_;
+    model MainModel;
 
     /* Pipeline:
      *
@@ -81,6 +82,8 @@ private:
         /* 1. Color - 3x 10 bit (UNorm)
          */
         FBO_Lighting {{gl_format::RGB10A2}};
+
+    std::optional<full_screen_prim> PostProc_NOAA {};
 
     bool animated_ = true;
 

@@ -27,49 +27,46 @@ Window::Window()
 
 Window::~Window()
 {
-    program_.reset();
 }
 
 void Window::onInit()
 {
     OpenGLExtraFunctions = QOpenGLContext::currentContext()->extraFunctions();
 
-    // Configure shaders
-    program_ = std::make_unique<QOpenGLShaderProgram>(this);
-    program_->addShaderFromSourceFile(QOpenGLShader::Vertex, ":/shaders/template.vs");
-    program_->addShaderFromSourceFile(QOpenGLShader::Fragment, ":/shaders/template.fs");
-    if (!program_->link()) {
-        qDebug() << "Ошибка линковки:" << program_->log();
-    }
-    program_->bind();
+    {
+        auto &Prog {MainModel.Program.emplace()};
 
-    // models/christmas_village.glb
-    // models/coliseum.glb
-    // models/portal_gun.glb
-
-    gltfmodel_ = std::make_unique<GltfModel>();
-    GltfLoader loader = GltfLoader();
-    int result = loader.loadModel(*gltfmodel_, ":/models/portal_gun.glb");
-    if (result != 0) {
-        qDebug() << "Ошибка загрузки модели";
+        Prog.addShaderFromSourceFile(QOpenGLShader::Vertex, ":/shaders/template.vs");
+        Prog.addShaderFromSourceFile(QOpenGLShader::Fragment, ":/shaders/template.fs");
+        if (!Prog.link()) {
+            qDebug() << "Ошибка линковки:" << Prog.log();
+        }
     }
 
-    gltfmodel_->translateToCoordinates(0.0, 0.0, 0.0);
-    gltfmodel_->fitToBoundingBox(1.0, 1.0, 1.0);
-    gltfmodel_->onInit(*program_);
+    {
+        auto &Model {MainModel.Model.emplace()};
 
-    // Configure uniforms
-    program_->setUniformValue(5, QVector3D(1.0f, 1.0f, 0.8f));
+        // models/christmas_village.glb
+        // models/coliseum.glb
+        // models/portal_gun.glb
+        int result = GltfLoader().loadModel(Model, ":/models/portal_gun.glb");
 
-    // Start timer for animation (if needed)
+        if (result != 0) {
+            qDebug() << "Ошибка загрузки модели";
+        }
+
+        Model.translateToCoordinates(0.0, 0.0, 0.0);
+        Model.fitToBoundingBox(1.0, 1.0, 1.0);
+        Model.onInit(*MainModel.Program);
+    }
+
+    MainModel.Transform.setToIdentity();
+
+
+    PostProc_NOAA.emplace("noaa");
+
+
     Timer.start();
-
-    // Еnable depth test and face culling
-    glEnable(GL_DEPTH_TEST);
-    glEnable(GL_CULL_FACE);
-
-    // Clear all FBO buffers
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
 void Window::onRender()
@@ -96,32 +93,28 @@ void Window::onRender()
             Camera.Move(DiffFw * 8, DiffR * 8, DiffV * 8, DeltaTime);
     }
 
-    FBO_DefferedRender.BindAsDst();
+    UnbindTextures();
+    FBO_DefferedRender.BindAsDst(true);
+    {
+        MainModel.Program->bind();
+        MainModel.Program->setUniformValue(1, Camera.GetWorld());
+        if (animated_)
+            MainModel.Program->setUniformValue(4, QVector3D(std::sinf(Time * 2.0f), -0.5f, 0.0f));
+        MainModel.Program->setUniformValue(5, QVector3D(1.0f, 1.0f, 0.8f));
+        MainModel.Program->setUniformValue(6, Camera.GetPosition());
 
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        MainModel.Model->onRender(*MainModel.Program, MainModel.Transform);
+    }
+    UnbindFBO();
 
-    model_.setToIdentity();
-    // model_.translate(0, 0, -1.5);
-    // model_.rotate(90, 1, 0, 0);
-
-    // Bind shader program
-    program_->bind();
-
-    // Update uniform values
-    program_->setUniformValue(1, Camera.GetWorld());
-
-    program_->setUniformValue(6, Camera.GetPosition());
-
-    if (animated_) {
-        float lightXPos_ = std::sin(Time * 2.0f);
-        program_->setUniformValue(4, QVector3D(lightXPos_, -0.5f, 0.0f));
+    UnbindTextures();
+    FBO_DefferedRender.BindAsSrc(0, 0);
+    {
+        auto &Prog {PostProc_NOAA->Setup()};
+        PostProc_NOAA->Execute();
     }
 
-    program_->release();
-
-    gltfmodel_->onRender(*program_, model_);
-
-    UnbindFBO();
+    glFinish();
 
     if (animated_)
         update();
