@@ -10,7 +10,9 @@ layout(location = 4) uniform vec3 light_pos;
 layout(location = 5) uniform vec3 light_color;
 layout(location = 6) uniform vec3 view_pos;
 
-out vec4 out_col;
+layout(location = 0) out vec3 OUT_Albedo;
+layout(location = 1) out vec2 OUT_RoughMet;
+layout(location = 2) out vec2 OUT_NormalPack;
 
 void main() {
   float ambient_strength = 0.4f;
@@ -34,5 +36,8 @@ void main() {
   vec3 specular = specular_strength * specular_factor * light_color.rgb;
 
   vec3 result = ambient + diffuse + specular;
-  out_col = vec4(result, 1.0f);
+
+  OUT_Albedo = result;
+  OUT_RoughMet = vec2(0.3, 0.8);
+  OUT_NormalPack = vec2(1.0, -1.0);
 }

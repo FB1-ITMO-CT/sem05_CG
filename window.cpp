@@ -1,10 +1,13 @@
 #include "window.h"
+#include "opengl_functions.h"
 
 #include <array>
 #include <iostream>
 
 #include <QLabel>
 #include <QGuiApplication>
+
+QOpenGLExtraFunctions *OpenGLExtraFunctions;
 
 Window::Window()
 {
@@ -29,6 +32,8 @@ Window::~Window()
 
 void Window::onInit()
 {
+    OpenGLExtraFunctions = QOpenGLContext::currentContext()->extraFunctions();
+
     // Configure shaders
     program_ = std::make_unique<QOpenGLShaderProgram>(this);
     program_->addShaderFromSourceFile(QOpenGLShader::Vertex, ":/shaders/template.vs");
@@ -91,6 +96,8 @@ void Window::onRender()
             Camera.Move(DiffFw * 8, DiffR * 8, DiffV * 8, DeltaTime);
     }
 
+    FBO_DefferedRender.BindAsDst();
+
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     model_.setToIdentity();
@@ -114,6 +121,8 @@ void Window::onRender()
 
     gltfmodel_->onRender(*program_, model_);
 
+    UnbindFBO();
+
     if (animated_)
         update();
 }
@@ -125,6 +134,12 @@ void Window::onResize(const size_t width, const size_t height)
 
     // Configure matrix
     Camera.Resize(width, height);
+
+    // Re-create frame buffers
+    FBO_DefferedRender.Resize(width, height);
+    FBO_SSAO.Resize(width, height);
+    FBO_SSAO_Filter.Resize(width, height);
+    FBO_Lighting.Resize(width, height);
 }
 
 void Window::keyPressEvent(QKeyEvent *Event)
