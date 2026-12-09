@@ -7,5 +7,11 @@
         <file>models/portal_gun.glb</file>
         <file>shaders/noaa/frag.glsl</file>
         <file>shaders/noaa/vert.glsl</file>
+        <file>shaders/no_aofilter/frag.glsl</file>
+        <file>shaders/no_aofilter/vert.glsl</file>
+        <file>shaders/noao/frag.glsl</file>
+        <file>shaders/noao/vert.glsl</file>
+        <file>shaders/light_ambient/frag.glsl</file>
+        <file>shaders/light_ambient/vert.glsl</file>
     </qresource>
 </RCC>

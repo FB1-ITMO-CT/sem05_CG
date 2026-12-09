@@ -78,10 +78,16 @@ private:
         /* 1. Ambient light coefficient - 1x 16 bit (UNorm)
          */
         FBO_SSAO {{gl_format::R16_UNorm}},
-        FBO_SSAO_Filter {{gl_format::R16_UNorm}},
+        FBO_AOFilter {{gl_format::R16_UNorm}},
         /* 1. Color - 3x 10 bit (UNorm)
          */
-        FBO_Lighting {{gl_format::RGB10A2}};
+        FBO_Lighting {{gl_format::RGB16F}};
+
+    std::optional<full_screen_prim> Effect_NOAO {};
+    std::optional<full_screen_prim> Effect_NoAOFilter {};
+
+    std::optional<full_screen_prim> Light_Ambient {};
+    std::optional<full_screen_prim> Light_Point {};
 
     std::optional<full_screen_prim> PostProc_NOAA {};
 

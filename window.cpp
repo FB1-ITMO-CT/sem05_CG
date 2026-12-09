@@ -62,9 +62,12 @@ void Window::onInit()
 
     MainModel.Transform.setToIdentity();
 
+    Effect_NOAO.emplace("noao");
+    Effect_NoAOFilter.emplace("no_aofilter");
+
+    Light_Ambient.emplace("light_ambient");
 
     PostProc_NOAA.emplace("noaa");
-
 
     Timer.start();
 }
@@ -93,7 +96,7 @@ void Window::onRender()
             Camera.Move(DiffFw * 8, DiffR * 8, DiffV * 8, DeltaTime);
     }
 
-    UnbindTextures();
+    /* Deferred render pass */
     FBO_DefferedRender.BindAsDst(true);
     {
         MainModel.Program->bind();
@@ -106,11 +109,56 @@ void Window::onRender()
         MainModel.Model->onRender(*MainModel.Program, MainModel.Transform);
     }
     UnbindFBO();
-
     UnbindTextures();
+
+    /* SSAO pass */
+    FBO_SSAO.BindAsDst(true);
+    FBO_DefferedRender.BindAsSrc(2, 0);
+    FBO_DefferedRender.BindAsSrc(3, 1);
+    {
+        auto &Prog {Effect_NOAO->Setup()};
+        Effect_NOAO->Execute();
+    }
+    UnbindFBO();
+    UnbindTextures();
+
+    /* SSAO filtering pass */
+    FBO_AOFilter.BindAsDst(true);
+    FBO_SSAO.BindAsSrc(0, 0);
+    {
+        auto &Prog {Effect_NoAOFilter->Setup()};
+        Prog.setUniformValue(0, 0);
+        Effect_NoAOFilter->Execute();
+    }
+    UnbindFBO();
+    UnbindTextures();
+
+    /* Light pass */
+    FBO_Lighting.BindAsDst(true);
     FBO_DefferedRender.BindAsSrc(0, 0);
+    FBO_DefferedRender.BindAsSrc(1, 1);
+    FBO_DefferedRender.BindAsSrc(2, 2);
+    FBO_DefferedRender.BindAsSrc(3, 3);
+    FBO_AOFilter.BindAsSrc(0, 4);
+    {
+        OpenGLExtraFunctions->glBlendFunc(GL_ONE, GL_ONE);
+        {
+            auto &Prog {Light_Ambient->Setup()};
+            Prog.setUniformValue(0, 0);
+            Prog.setUniformValue(4, 4);
+            Light_Ambient->Execute();
+        }
+        OpenGLExtraFunctions->glBlendFunc(GL_ONE, GL_ZERO);
+    }
+    UnbindFBO();
+    UnbindTextures();
+
+    /* AA/copy - final pass */
+    // default FBO
+    FBO_Lighting.BindAsSrc(0, 0);
     {
         auto &Prog {PostProc_NOAA->Setup()};
+        Prog.setUniformValue(0, 0);
         PostProc_NOAA->Execute();
     }
 
@@ -131,7 +179,7 @@ void Window::onResize(const size_t width, const size_t height)
     // Re-create frame buffers
     FBO_DefferedRender.Resize(width, height);
     FBO_SSAO.Resize(width, height);
-    FBO_SSAO_Filter.Resize(width, height);
+    FBO_AOFilter.Resize(width, height);
     FBO_Lighting.Resize(width, height);
 }
 
