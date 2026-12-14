@@ -68,6 +68,12 @@ public:
         return World;
     }
 
+    QMatrix4x4 GetView()
+    {
+        UpdateWorld();
+        return View;
+    }
+
     QVector3D GetPosition()
     {
         return Position;

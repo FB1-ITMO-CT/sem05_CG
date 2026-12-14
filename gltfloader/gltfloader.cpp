@@ -50,12 +50,20 @@ int GltfLoader::loadModel(GltfModel& gltfmodel, const char* path)
     loadBuffers();
     std::cout << "buffers loaded" << std::endl;
 
+    loadImages();
+    std::cout << "images loaded" << std::endl;
+
+    loadMaterials();
+    std::cout << "materials loaded" << std::endl;
+
     loadScene(0);
     std::cout << "scene loaded" << std::endl;
 
     gltfmodel.nodes_ = std::move(nodes_);
     gltfmodel.indexData_ = std::move(indexData_);
     gltfmodel.attributeSettings_ = std::move(attributeSettings_);
+    gltfmodel.images_ = std::move(images_);
+    gltfmodel.materials_ = std::move(materials_);
     gltfmodel.vertexData_ = {};
     for (const auto& [key, value] : attributeData_) {
         gltfmodel.attributeSettings_[key].offset = gltfmodel.vertexData_.size();
@@ -134,7 +142,7 @@ void GltfLoader::loadMeshPrimitive(const tinygltf::Primitive& primitive, QMatrix
     }
     }
 
-    GltfModel::Node node = {trs, accessor.count, 0, indexData_.size()};
+    GltfModel::Node node = {trs, accessor.count, 0, indexData_.size(), getMaterialIndex(primitive.material)};
     indexData_.insert(indexData_.end(), data.begin(), data.end());
 
     size_t vertexCount = 0;
@@ -178,6 +186,102 @@ std::vector<unsigned char> GltfLoader::getBufferView(const tinygltf::Accessor& a
     std::vector<unsigned char> result(dataSize);
     std::memcpy(result.data(), buffer.data.data() + startOffset, dataSize);
     return result;
+}
+
+void GltfLoader::loadImages()
+{
+    for (const tinygltf::Image& image : model_.images) {
+        QImage decoded;
+
+        if (image.bits == 8 && image.width > 0 && image.height > 0
+            && image.component >= 1 && image.component <= 4
+            && image.image.size() >= image.width * image.height * image.component) {
+            QImage::Format format = QImage::Format_RGBA8888;
+            switch (image.component) {
+            case 1:
+            case 2:
+                format = QImage::Format_Grayscale8;
+                break;
+            case 3:
+                format = QImage::Format_RGB888;
+                break;
+            default:
+                format = QImage::Format_RGBA8888;
+                break;
+            }
+
+            decoded = QImage(image.image.data(),
+                             image.width,
+                             image.height,
+                             image.width * image.component,
+                             format)
+                          .copy();
+        }
+
+        if (decoded.isNull())
+            std::cout << "image " << images_.size() << " can not be decoded" << std::endl;
+
+        images_.push_back(std::move(decoded));
+    }
+}
+
+void GltfLoader::loadMaterials()
+{
+    for (const tinygltf::Material& material : model_.materials) {
+        const tinygltf::PbrMetallicRoughness& pbr = material.pbrMetallicRoughness;
+
+        GltfModel::MaterialData data;
+
+        if (pbr.baseColorFactor.size() == 4) {
+            data.Albedo = QVector4D(static_cast<float>(pbr.baseColorFactor[0]),
+                                    static_cast<float>(pbr.baseColorFactor[1]),
+                                    static_cast<float>(pbr.baseColorFactor[2]),
+                                    static_cast<float>(pbr.baseColorFactor[3]));
+        }
+
+        data.Material = QVector3D(static_cast<float>(pbr.roughnessFactor),
+                                  static_cast<float>(pbr.metallicFactor),
+                                  0.0f);
+
+        data.AlbedoImage = getImageIndex(pbr.baseColorTexture.index);
+        data.MaterialImage = getImageIndex(pbr.metallicRoughnessTexture.index);
+
+        /* Last component tells the shader whether the map has to be sampled */
+        data.Albedo.setW(data.AlbedoImage >= 0 ? 1.0f : 0.0f);
+        data.Material.setZ(data.MaterialImage >= 0 ? 1.0f : 0.0f);
+
+        materials_.push_back(data);
+    }
+
+    /* Default material, used by primitives without a material */
+    materials_.push_back(GltfModel::MaterialData {});
+}
+
+int GltfLoader::getImageIndex(int textureIndex)
+{
+    if (textureIndex < 0 || textureIndex >= static_cast<int>(model_.textures.size()))
+        return -1;
+
+    int imageIndex = model_.textures[textureIndex].source;
+    if (imageIndex < 0 || imageIndex >= static_cast<int>(images_.size()))
+        return -1;
+
+    if (images_[imageIndex].isNull())
+        return -1;
+
+    return imageIndex;
+}
+
+size_t GltfLoader::getMaterialIndex(int materialIndex)
+{
+    if (materials_.empty())
+        return 0;
+
+    /* The last entry is the default material */
+    if (materialIndex < 0 || materialIndex + 1 >= static_cast<int>(materials_.size()))
+        return materials_.size() - 1;
+
+    return static_cast<size_t>(materialIndex);
 }
 
 void GltfLoader::loadBuffers()

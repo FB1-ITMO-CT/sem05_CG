@@ -36,8 +36,8 @@ void Window::onInit()
     {
         auto &Prog {MainModel.Program.emplace()};
 
-        Prog.addShaderFromSourceFile(QOpenGLShader::Vertex, ":/shaders/template.vs");
-        Prog.addShaderFromSourceFile(QOpenGLShader::Fragment, ":/shaders/template.fs");
+        Prog.addShaderFromSourceFile(QOpenGLShader::Vertex, ":/shaders/model/vert.glsl");
+        Prog.addShaderFromSourceFile(QOpenGLShader::Fragment, ":/shaders/model/frag.glsl");
         if (!Prog.link()) {
             qDebug() << "Ошибка линковки:" << Prog.log();
         }
@@ -101,13 +101,11 @@ void Window::onRender()
     {
         MainModel.Program->bind();
         MainModel.Program->setUniformValue(1, Camera.GetWorld());
-        if (animated_)
-            MainModel.Program->setUniformValue(4, QVector3D(std::sinf(Time * 2.0f), -0.5f, 0.0f));
-        MainModel.Program->setUniformValue(5, QVector3D(1.0f, 1.0f, 0.8f));
-        MainModel.Program->setUniformValue(6, Camera.GetPosition());
+        MainModel.Program->setUniformValue(6, Camera.GetView());
 
         MainModel.Model->onRender(*MainModel.Program, MainModel.Transform);
     }
+
     UnbindFBO();
     UnbindTextures();
 

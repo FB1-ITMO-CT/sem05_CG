@@ -12,6 +12,9 @@ private:
 
     std::vector<std::vector<unsigned char>> buffers_;
 
+    std::vector<QImage> images_;
+    std::vector<GltfModel::MaterialData> materials_;
+
     QMatrix4x4 trs_;
     std::vector<unsigned char> indexData_;
     std::vector<GltfModel::Node> nodes_;
@@ -24,6 +27,14 @@ private:
     void loadMesh(const int& ind, QMatrix4x4 trs);
     void loadMeshPrimitive(const tinygltf::Primitive& primitive, QMatrix4x4 trs);
     void loadBuffers();
+    void loadImages();
+    void loadMaterials();
+
+    /* glTF texture index -> decoded image index, -1 when there is nothing to sample */
+    int getImageIndex(int textureIndex);
+
+    /* glTF material index, falls back to the default material */
+    size_t getMaterialIndex(int materialIndex);
 
     GLenum getComponentGlType(int componentType);
     size_t getComponentSize(int componentType);
