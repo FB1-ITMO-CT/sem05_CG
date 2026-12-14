@@ -49,7 +49,10 @@ private:
         std::optional<QOpenGLShaderProgram> Program;
     };
 
+    void InitModel(model &M, const char *Path);
+
     model MainModel;
+    model SponzaModel;
 
     /* Pipeline:
      *

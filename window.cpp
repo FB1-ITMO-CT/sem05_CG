@@ -48,12 +48,10 @@ Window::~Window()
 {
 }
 
-void Window::onInit()
+void Window::InitModel(model &M, const char *Path)
 {
-    OpenGLExtraFunctions = QOpenGLContext::currentContext()->extraFunctions();
-
     {
-        auto &Prog {MainModel.Program.emplace()};
+        auto &Prog {M.Program.emplace()};
 
         Prog.addShaderFromSourceFile(QOpenGLShader::Vertex, ":/shaders/model/vert.glsl");
         Prog.addShaderFromSourceFile(QOpenGLShader::Fragment, ":/shaders/model/frag.glsl");
@@ -63,23 +61,32 @@ void Window::onInit()
     }
 
     {
-        auto &Model {MainModel.Model.emplace()};
+        auto &Model {M.Model.emplace()};
 
-        // models/christmas_village.glb
-        // models/coliseum.glb
-        // models/portal_gun.glb
-        int result = GltfLoader().loadModel(Model, ":/models/portal_gun.glb");
+        int result = GltfLoader().loadModel(Model, Path);
 
         if (result != 0) {
             qDebug() << "Ошибка загрузки модели";
         }
-
-        Model.translateToCoordinates(0.0, 0.0, 0.0);
-        Model.fitToBoundingBox(1.0, 1.0, 1.0);
-        Model.onInit(*MainModel.Program);
     }
 
-    MainModel.Transform.setToIdentity();
+    M.Transform.setToIdentity();
+}
+
+void Window::onInit()
+{
+    OpenGLExtraFunctions = QOpenGLContext::currentContext()->extraFunctions();
+
+    InitModel(MainModel, ":/models/portal_gun.glb");
+    MainModel.Model->translateToCoordinates(0.0, 0.0, 0.0);
+    MainModel.Model->fitToBoundingBox(1.0, 1.0, 1.0);
+    MainModel.Model->onInit(*MainModel.Program);
+
+    InitModel(SponzaModel, ":/models/sponza.glb");
+    SponzaModel.Model->translateToCoordinates(0.0, 0.0, 0.0);
+    SponzaModel.Model->onInit(*SponzaModel.Program);
+    SponzaModel.Transform.rotate(90.0f, QVector3D(0, 1, 0));
+    SponzaModel.Transform.scale(0.01f);
 
     Effect_NOAO.emplace("noao");
     Effect_NoAOFilter.emplace("no_aofilter");
@@ -120,11 +127,16 @@ void Window::onRender()
     /* Deferred render pass */
     FBO_DefferedRender.BindAsDst(true);
     {
-        MainModel.Program->bind();
-        MainModel.Program->setUniformValue(1, Camera.GetWorld());
-        MainModel.Program->setUniformValue(6, Camera.GetView());
+        const QMatrix4x4 World = Camera.GetWorld();
+        const QMatrix4x4 View = Camera.GetView();
 
-        MainModel.Model->onRender(*MainModel.Program, MainModel.Transform);
+        for (model *M : {&MainModel, &SponzaModel}) {
+            M->Program->bind();
+            M->Program->setUniformValue(1, World);
+            M->Program->setUniformValue(6, View);
+
+            M->Model->onRender(*M->Program, M->Transform);
+        }
     }
 
     UnbindFBO();

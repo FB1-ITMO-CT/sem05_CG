@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <set>
 #include <sstream>
 
 #define TINYGLTF_COMPONENT_TYPE_BYTE (5120)
@@ -125,28 +126,49 @@ void GltfLoader::loadMeshPrimitive(const tinygltf::Primitive& primitive, QMatrix
     accessor = model_.accessors[primitive.indices];
     data = getBufferView(accessor);
 
-    switch (accessor.componentType) {
-    case TINYGLTF_COMPONENT_TYPE_SHORT:
-    case TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT: {
-        uint16_t* indices = reinterpret_cast<uint16_t*>(data.data());
-        for (size_t i = 0; i < accessor.count; ++i) {
-            indices[i] += vertexCount_;
+    GltfModel::Node node = {trs, accessor.count, 0, indexData_.size(), getMaterialIndex(primitive.material)};
+
+    /* Indices are always stored as uint32 in indexData_ */
+    {
+        std::vector<uint32_t> indices(accessor.count);
+        switch (accessor.componentType) {
+        case TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE: {
+            const uint8_t *src = reinterpret_cast<const uint8_t *>(data.data());
+            for (size_t i = 0; i < accessor.count; ++i)
+                indices[i] = static_cast<uint32_t>(src[i]) + static_cast<uint32_t>(vertexCount_);
+            break;
         }
-    }
-    case TINYGLTF_COMPONENT_TYPE_INT:
-    case TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT: {
-        uint32_t* indices = reinterpret_cast<uint32_t*>(data.data());
-        for (size_t i = 0; i < accessor.count; ++i) {
-            indices[i] += vertexCount_;
+        case TINYGLTF_COMPONENT_TYPE_SHORT:
+        case TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT: {
+            const uint16_t *src = reinterpret_cast<const uint16_t *>(data.data());
+            for (size_t i = 0; i < accessor.count; ++i)
+                indices[i] = static_cast<uint32_t>(src[i]) + static_cast<uint32_t>(vertexCount_);
+            break;
         }
-    }
+        case TINYGLTF_COMPONENT_TYPE_INT:
+        case TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT: {
+            const uint32_t *src = reinterpret_cast<const uint32_t *>(data.data());
+            for (size_t i = 0; i < accessor.count; ++i)
+                indices[i] = src[i] + static_cast<uint32_t>(vertexCount_);
+            break;
+        }
+        default:
+            std::cout << "unsupported index component type: " << accessor.componentType << std::endl;
+            break;
+        }
+        const unsigned char *raw = reinterpret_cast<const unsigned char *>(indices.data());
+        indexData_.insert(indexData_.end(), raw, raw + indices.size() * sizeof(uint32_t));
     }
 
-    GltfModel::Node node = {trs, accessor.count, 0, indexData_.size(), getMaterialIndex(primitive.material)};
-    indexData_.insert(indexData_.end(), data.begin(), data.end());
+    /* Only attributes used by the G-buffer shader are kept; their names fix the
+     * vertex attribute locations (std::map order), so anything else must be ignored. */
+    static const std::set<std::string> SupportedAttributes {"NORMAL", "POSITION", "TEXCOORD_0"};
 
     size_t vertexCount = 0;
     for (const auto& [name, ind] : primitive.attributes) {
+        if (SupportedAttributes.find(name) == SupportedAttributes.end())
+            continue;
+
         accessor = model_.accessors[ind];
         vertexCount = accessor.count;
         data = getBufferView(accessor);
