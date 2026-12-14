@@ -1,7 +1,9 @@
 #include "window.h"
 #include "opengl_functions.h"
+#include "slider_panel.hpp"
 
 #include <array>
+#include <cmath>
 #include <iostream>
 
 #include <QLabel>
@@ -11,18 +13,35 @@ QOpenGLExtraFunctions *OpenGLExtraFunctions;
 
 Window::Window()
 {
-    // Add label for FPS
-    auto* fpsLabel = new QLabel("FPS: 0", this);
-    fpsLabel->setStyleSheet("QLabel { color: white; }");
-    fpsLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
-    fpsLabel->adjustSize();
-    fpsLabel->move(0, 0);
-    fpsLabel->raise();
+    // Add label for FPS (bottom-left).
+    FpsLabel = new QLabel("FPS: 0", this);
+    FpsLabel->setStyleSheet("QLabel { color: white; }");
+    FpsLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
+    FpsLabel->adjustSize();
 
-    connect(this, &Window::fpsUpdated, [fpsLabel](double fps) {
-        fpsLabel->setText(QString("FPS: %1").arg(fps, 0, 'f', 0));
-        fpsLabel->adjustSize();
+    connect(this, &Window::fpsUpdated, [this](double fps) {
+        FpsLabel->setText(QString("FPS: %1").arg(fps, 0, 'f', 0));
+        FpsLabel->adjustSize();
+        FpsLabel->move(0, height() - FpsLabel->height());
     });
+
+    LightPanel = new slider_panel({
+        {"point light", {
+            {{-1000, 1000, 1, 0, "X"}, {-1000, 1000, 1, 300, "Y"}, {-1000, 1000, 1, 0, "Z"}},
+            {{0, 255, 1, 255, "R"}, {0, 255, 1, 255, "G"}, {0, 255, 1, 255, "B"}}
+        }},
+        {"dir. light", {
+            {{0, 3600, 1, 0, "azimuth"}, {-900, 900, 1, 450, "elevation"}},
+            {{0, 255, 1, 255, "R"}, {0, 255, 1, 255, "G"}, {0, 255, 1, 255, "B"}}
+        }},
+        {"ambient", {
+            {{0, 1000, 1, 150, "strength"}}
+        }}
+    }, this);
+    LightPanel->move(0, 0);
+    LightPanel->raise();
+
+    FpsLabel->move(0, height() - FpsLabel->height());
 }
 
 Window::~Window()
@@ -66,6 +85,8 @@ void Window::onInit()
     Effect_NoAOFilter.emplace("no_aofilter");
 
     Light_Ambient.emplace("light_ambient");
+    Light_Point.emplace("light_point");
+    Light_Dir.emplace("light_dir");
 
     PostProc_NOAA.emplace("noaa");
 
@@ -139,14 +160,64 @@ void Window::onRender()
     FBO_DefferedRender.BindAsSrc(3, 3);
     FBO_AOFilter.BindAsSrc(0, 4);
     {
+        const QMatrix4x4 View = Camera.GetView();
+        const QMatrix4x4 InvProjection = Camera.GetProjection().inverted();
+
+        OpenGLExtraFunctions->glEnable(GL_BLEND);
         OpenGLExtraFunctions->glBlendFunc(GL_ONE, GL_ONE);
         {
+            const float Ambient = LightPanel->Value(3, 0, 0) / 1000.0f;
+
             auto &Prog {Light_Ambient->Setup()};
             Prog.setUniformValue(0, 0);
             Prog.setUniformValue(4, 4);
+            Prog.setUniformValue(5, Ambient);
             Light_Ambient->Execute();
         }
+        {
+            const auto P = [this](int Row, int Slider) {
+                return static_cast<float>(LightPanel->Value(1, Row, Slider));
+            };
+            const QVector3D WorldPos(P(0, 0) / 100.0f, P(0, 1) / 100.0f, P(0, 2) / 100.0f);
+            const QVector3D PosView = (View * QVector4D(WorldPos, 1.0f)).toVector3DAffine();
+            const QVector3D Color(P(1, 0) / 255.0f, P(1, 1) / 255.0f, P(1, 2) / 255.0f);
+
+            auto &Prog {Light_Point->Setup()};
+            Prog.setUniformValue(0, 0);
+            Prog.setUniformValue(1, 1);
+            Prog.setUniformValue(2, 2);
+            Prog.setUniformValue(3, 3);
+            Prog.setUniformValue(5, InvProjection);
+            Prog.setUniformValue(6, PosView);
+            Prog.setUniformValue(7, Color);
+            Light_Point->Execute();
+        }
+        {
+            const auto P = [this](int Row, int Slider) {
+                return static_cast<float>(LightPanel->Value(2, Row, Slider));
+            };
+            const float Azimuth = P(0, 0) / 3600.0f * 2.0f * static_cast<float>(M_PI);
+            const float Elevation = P(0, 1) / 900.0f * static_cast<float>(M_PI * 0.5);
+            const QVector3D WorldDir = QVector3D(
+                std::cos(Elevation) * std::sin(Azimuth),
+                std::sin(Elevation),
+                std::cos(Elevation) * std::cos(Azimuth)
+            ).normalized();
+            const QVector3D DirView = View.mapVector(WorldDir);
+            const QVector3D Color(P(1, 0) / 255.0f, P(1, 1) / 255.0f, P(1, 2) / 255.0f);
+
+            auto &Prog {Light_Dir->Setup()};
+            Prog.setUniformValue(0, 0);
+            Prog.setUniformValue(1, 1);
+            Prog.setUniformValue(2, 2);
+            Prog.setUniformValue(3, 3);
+            Prog.setUniformValue(5, InvProjection);
+            Prog.setUniformValue(6, DirView);
+            Prog.setUniformValue(7, Color);
+            Light_Dir->Execute();
+        }
         OpenGLExtraFunctions->glBlendFunc(GL_ONE, GL_ZERO);
+        OpenGLExtraFunctions->glDisable(GL_BLEND);
     }
     UnbindFBO();
     UnbindTextures();
@@ -170,6 +241,9 @@ void Window::onResize(const size_t width, const size_t height)
 {
     // Configure viewport
     glViewport(0, 0, static_cast<GLint>(width), static_cast<GLint>(height));
+
+    if (FpsLabel)
+        FpsLabel->move(0, static_cast<int>(height) - FpsLabel->height());
 
     // Configure matrix
     Camera.Resize(width, height);

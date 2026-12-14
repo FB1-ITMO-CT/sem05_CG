@@ -19,6 +19,9 @@
 #include <QKeyEvent>
 #include <QWheelEvent>
 
+class QLabel;
+class slider_panel;
+
 class Window : public OpenGLWidget
 {
     Q_OBJECT
@@ -88,10 +91,14 @@ private:
 
     std::optional<full_screen_prim> Light_Ambient {};
     std::optional<full_screen_prim> Light_Point {};
+    std::optional<full_screen_prim> Light_Dir {};
 
     std::optional<full_screen_prim> PostProc_NOAA {};
 
     bool animated_ = true;
+
+    QLabel *FpsLabel {};
+    slider_panel *LightPanel {};
 
 public:
     void keyPressEvent(QKeyEvent *Event) final;

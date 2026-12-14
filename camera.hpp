@@ -74,6 +74,12 @@ public:
         return View;
     }
 
+    QMatrix4x4 GetProjection()
+    {
+        UpdateWorld();
+        return Projection;
+    }
+
     QVector3D GetPosition()
     {
         return Position;

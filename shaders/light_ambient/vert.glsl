@@ -1,4 +1,4 @@
-/* Simple copy - vertex shader */
+/* Ambient light - vertex shader */
 #version 330 core
 #extension GL_ARB_separate_shader_objects : enable
 #extension GL_ARB_explicit_uniform_location : enable

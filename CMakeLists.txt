@@ -25,6 +25,7 @@ set(PROJECT_SOURCES
         frame_buffer.hpp
         opengl_functions.h
         full_screen_prim.hpp
+        slider_panel.hpp
 )
 
 add_executable(itmo-gl-hw-2026

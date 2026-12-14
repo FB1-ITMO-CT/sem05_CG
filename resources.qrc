@@ -1,7 +1,5 @@
 <RCC>
     <qresource prefix="/">
-        <file>shaders/template.fs</file>
-        <file>shaders/template.vs</file>
         <file>shaders/model/frag.glsl</file>
         <file>shaders/model/vert.glsl</file>
         <file>models/christmas_village.glb</file>
@@ -15,5 +13,9 @@
         <file>shaders/noao/vert.glsl</file>
         <file>shaders/light_ambient/frag.glsl</file>
         <file>shaders/light_ambient/vert.glsl</file>
+        <file>shaders/light_point/frag.glsl</file>
+        <file>shaders/light_point/vert.glsl</file>
+        <file>shaders/light_dir/frag.glsl</file>
+        <file>shaders/light_dir/vert.glsl</file>
     </qresource>
 </RCC>

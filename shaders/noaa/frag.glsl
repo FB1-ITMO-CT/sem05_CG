@@ -15,5 +15,5 @@ void main()
 
   vec4 texel = texture(U_SourceFrame, TexCoord);
 
-  OUT_Color = texel;
+  OUT_Color = clamp(texel, 0, 1);
 }
