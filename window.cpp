@@ -42,6 +42,10 @@ Window::Window()
             {{1, 64, 1, 16, "SSAO: samples"}, {1, 100, 1, 20, "SSAO: bias"}},
             {{1, 16, 1, 8, "HBAO: directions"}, {1, 16, 1, 4, "HBAO: steps"}, {-30, 60, 1, 0, "HBAO: angle bias"}},
             {{1, 16, 1, 1, "Filter: width"}}
+        }},
+        {"morbing", {
+            {{0, 1000, 1, 0, "spheriphication"}},
+            {{0, 1000, 1, 0, "cubification"}}
         }}
     }, this);
     LightPanel->move(0, 0);
@@ -54,13 +58,16 @@ Window::~Window()
 {
 }
 
-void Window::InitModel(model &M, const char *Path)
+void Window::InitModel(model &M, const char *Path, const char *ShaderPath)
 {
     {
         auto &Prog {M.Program.emplace()};
 
-        Prog.addShaderFromSourceFile(QOpenGLShader::Vertex, ":/shaders/model/vert.glsl");
-        Prog.addShaderFromSourceFile(QOpenGLShader::Fragment, ":/shaders/model/frag.glsl");
+        std::string ShaderPathStr {ShaderPath};
+        ShaderPathStr = ":/shaders/" + ShaderPathStr + "/";
+
+        Prog.addShaderFromSourceFile(QOpenGLShader::Vertex, (ShaderPathStr + "vert.glsl").c_str());
+        Prog.addShaderFromSourceFile(QOpenGLShader::Fragment, (ShaderPathStr + "frag.glsl").c_str());
         if (!Prog.link()) {
             qDebug() << "Ошибка линковки:" << Prog.log();
         }
@@ -83,12 +90,13 @@ void Window::onInit()
 {
     OpenGLExtraFunctions = QOpenGLContext::currentContext()->extraFunctions();
 
-    InitModel(MainModel, ":/models/portal_gun.glb");
+    InitModel(MainModel, ":/models/portal_gun.glb", "model_morph");
     MainModel.Model->translateToCoordinates(0.0, 0.0, 0.0);
     MainModel.Model->fitToBoundingBox(1.0, 1.0, 1.0);
     MainModel.Model->onInit(*MainModel.Program);
+    MainModel.Transform.scale(2.f);
 
-    InitModel(SponzaModel, ":/models/sponza.glb");
+    InitModel(SponzaModel, ":/models/sponza.glb", "model");
     SponzaModel.Model->translateToCoordinates(0.0, 0.0, 0.0);
     SponzaModel.Model->onInit(*SponzaModel.Program);
     SponzaModel.Transform.rotate(90.0f, QVector3D(0, 1, 0));
@@ -138,10 +146,14 @@ void Window::onRender()
         const QMatrix4x4 World = Camera.GetWorld();
         const QMatrix4x4 View = Camera.GetView();
 
+        const float MorphingStrengthSph = static_cast<float>(LightPanel->Value(5, 0, 0)) * (1.f / 1'000.f);
+        const float MorphingStrengthCub = static_cast<float>(LightPanel->Value(5, 1, 0)) * (1.f / 1'000.f);
+
         for (model *M : {&MainModel, &SponzaModel}) {
             M->Program->bind();
             M->Program->setUniformValue(1, World);
             M->Program->setUniformValue(6, View);
+            M->Program->setUniformValue(7, QVector2D {MorphingStrengthSph, MorphingStrengthCub});
 
             M->Model->onRender(*M->Program, M->Transform);
         }

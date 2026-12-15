@@ -51,7 +51,7 @@ private:
         std::optional<QOpenGLShaderProgram> Program;
     };
 
-    void InitModel(model &M, const char *Path);
+    void InitModel(model &M, const char *Path, const char *ShaderPath = "model");
 
     model MainModel;
     model SponzaModel;
