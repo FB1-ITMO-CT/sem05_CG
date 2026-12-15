@@ -7,9 +7,10 @@ layout(location = 0) uniform sampler2D U_Normals;
 layout(location = 1) uniform sampler2D U_Depth;
 layout(location = 2) uniform int U_SampleCount;
 layout(location = 3) uniform float U_Bias;
-layout(location = 5) uniform mat4 U_InvProjection;
-layout(location = 6) uniform mat4 U_Projection;
-layout(location = 7) uniform vec2 U_TexelSize;
+layout(location = 4) uniform float U_Radius;
+layout(location = 6) uniform mat4 U_InvProjection;
+layout(location = 7) uniform mat4 U_Projection;
+layout(location = 8) uniform vec2 U_TexelSize;
 
 layout(location = 0) in vec2 IN_ScreenCoord;
 
@@ -73,7 +74,8 @@ void main()
   float PixelRandom = Hash12(gl_FragCoord.xy);
 
   vec3 P = ReconstructViewPos(uv, texture(U_Depth, uv).r);
-  vec3 N = DecodeNormal(texture(U_Normals, uv).rg);
+  // vec3 N = DecodeNormal(texture(U_Normals, uv).rg);
+  vec3 N = normalize(cross(dFdx(P), dFdy(P)));
 
   /* Randomly rotated ONB */
   float angle = TAU * PixelRandom;
@@ -84,7 +86,7 @@ void main()
   vec3 t2 = -T * sinA + B * cosA;
 
   int count = U_SampleCount;
-  float radius = 0.25;
+  float radius = U_Radius;
   float bias = U_Bias;
   float occlusion = 0.0;
 

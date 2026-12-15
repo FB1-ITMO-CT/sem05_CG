@@ -39,8 +39,8 @@ Window::Window()
         }},
         {"ssao", {
             {{0, 2, 1, 0, "method (no, classic, HBAO)"}, {0, 2, 1, 0, "debug"}},
-            {{1, 64, 1, 16, "SSAO: samples"}, {1, 100, 1, 20, "SSAO: bias"}},
-            {{1, 16, 1, 8, "HBAO: directions"}, {1, 16, 1, 4, "HBAO: steps"}, {-30, 60, 1, 0, "HBAO: angle bias"}},
+            {{4, 256, 4, 32, "SSAO: samples"}, {1, 200, 1, 20, "SSAO: bias"}, {1, 100, 1, 20, "SSAO: radius"}},
+            {{2, 16, 2, 8, "HBAO: dirs"}, {2, 16, 1, 4, "HBAO: steps"}, {-15, 45, 1, 15, "HBAO: bias"}, {50, 400, 1, 150, "HBAO: radius"}},
             {{1, 16, 1, 1, "Filter: width"}}
         }},
         {"morbing", {
@@ -165,11 +165,16 @@ void Window::onRender()
     /* SSAO pass */
     const int SSOAMethod = LightPanel->Value(4, 0, 0);
     const int DebugMode = LightPanel->Value(4, 0, 1);
+
     const int SSAO_SampleCount = LightPanel->Value(4, 1, 0);
-    const float SSAO_Bias = static_cast<float>(LightPanel->Value(4, 1, 1)) * 0.01;
+    const float SSAO_Bias = static_cast<float>(LightPanel->Value(4, 1, 1)) * 0.001;
+    const float SSAO_Radius = static_cast<float>(LightPanel->Value(4, 1, 2)) * 0.01;
+
     const int HBAO_Directions = LightPanel->Value(4, 2, 0);
     const int HBAO_Steps = LightPanel->Value(4, 2, 1);
     const float HBAO_AngleBias = static_cast<float>(LightPanel->Value(4, 2, 2)) * (M_PI / 180.f);
+    const float HBAO_RadiusScale = static_cast<float>(LightPanel->Value(4, 2, 3)) * 0.01;
+
     const int Filter_Width = LightPanel->Value(4, 3, 0);
 
     const QMatrix4x4 Projection = Camera.GetProjection();
@@ -186,26 +191,28 @@ void Window::onRender()
     const auto SetSharedAO {[&]( auto &Prog ){
         Prog.setUniformValue(0, 0);
         Prog.setUniformValue(1, 1);
-        Prog.setUniformValue(5, InvProjection);
-        Prog.setUniformValue(6, Projection);
-        Prog.setUniformValue(7, TexelSize);
+        Prog.setUniformValue(6, InvProjection);
+        Prog.setUniformValue(7, Projection);
+        Prog.setUniformValue(8, TexelSize);
     }};
 
     switch (SSOAMethod) {
     case 1: { // classic hemisphere SSAO
         auto &Prog {Effect_SSAO_Classic->Setup()};
         SetSharedAO(Prog);
-        Prog.setUniformValue(2, SSAO_SampleCount); // samples
-        Prog.setUniformValue(3, SSAO_Bias); // bias
+        Prog.setUniformValue(2, SSAO_SampleCount);
+        Prog.setUniformValue(3, SSAO_Bias);
+        Prog.setUniformValue(4, SSAO_Radius);
         Effect_SSAO_Classic->Execute();
         break;
     }
     case 2: { // HBAO
         auto &Prog {Effect_SSAO_HBAO->Setup()};
         SetSharedAO(Prog);
-        Prog.setUniformValue(2, HBAO_Directions); // directions
-        Prog.setUniformValue(3, HBAO_Steps); // steps
-        Prog.setUniformValue(4, HBAO_AngleBias); // degrees
+        Prog.setUniformValue(2, HBAO_Directions);
+        Prog.setUniformValue(3, HBAO_Steps);
+        Prog.setUniformValue(4, HBAO_AngleBias);
+        Prog.setUniformValue(5, HBAO_RadiusScale);
         Effect_SSAO_HBAO->Execute();
         break;
     }

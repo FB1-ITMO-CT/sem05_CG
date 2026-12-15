@@ -8,9 +8,10 @@ layout(location = 1) uniform sampler2D U_Depth;
 layout(location = 2) uniform int U_DirectionCount;
 layout(location = 3) uniform int U_StepCount;
 layout(location = 4) uniform float U_AngleBias;
-layout(location = 5) uniform mat4 U_InvProjection;
-layout(location = 6) uniform mat4 U_Projection;
-layout(location = 7) uniform vec2 U_TexelSize;
+layout(location = 5) uniform float U_RadiusScale;
+layout(location = 6) uniform mat4 U_InvProjection;
+layout(location = 7) uniform mat4 U_Projection;
+layout(location = 8) uniform vec2 U_TexelSize;
 
 layout(location = 0) in vec2 IN_ScreenCoord;
 
@@ -58,16 +59,19 @@ void main()
   float PixelRandom = Hash12(gl_FragCoord.xy);
 
   vec3 P = ReconstructViewPos(uv, texture(U_Depth, uv).r);
-  vec3 N = DecodeNormal(texture(U_Normals, uv).rg);
+  // vec3 N = DecodeNormal(texture(U_Normals, uv).rg);
+  vec3 N = normalize(cross(dFdx(P), dFdy(P)));
 
   float BaseAngle = TAU * PixelRandom;
-  float InvDirectionsCount = 1.0 / float(U_DirectionCount);
+  int DirectionCount = clamp(U_DirectionCount, 2, 32);
+  float InvDirectionsCount = 1.0 / float(DirectionCount);
   float AngleStep = TAU * InvDirectionsCount;
   float AngleBias = U_AngleBias;
   vec2 TexelSize = U_TexelSize;
 
-  int Steps = U_StepCount;
-  float Radius = float(Steps);
+  int Steps = clamp(U_StepCount, 1, 32);
+  float RadiusScale = clamp(U_RadiusScale, 0.25, 16.0);
+  float Radius = float(Steps) * RadiusScale;
   float InvRadius2 = 1.0 / (Radius * Radius);
 
   float DirOcclusionBase = sin(U_AngleBias);
@@ -75,15 +79,15 @@ void main()
 
   float Occlusion = 0.0;
 
-  for (int i = 0; i < U_DirectionCount; ++i)
+  for (int i = 0; i < DirectionCount; ++i)
   {
     float Angle = BaseAngle + float(i) * AngleStep;
 
-    vec2 Dir = vec2(cos(Angle), sin(Angle)) * TexelSize;
+    vec2 Dir = vec2(cos(Angle), sin(Angle)) * TexelSize * min(1.0, RadiusScale);
+    vec2 Puv = uv + Dir, Nuv = uv - Dir;
+    Dir *= max(1.0, RadiusScale);
 
     float POcc = 0.0, NOcc = 0.0;
-
-    vec2 Puv = uv + Dir, Nuv = uv - Dir;
 
     for (int j = 0; j < Steps; j++)
     {
