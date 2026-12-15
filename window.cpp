@@ -36,6 +36,12 @@ Window::Window()
         }},
         {"ambient", {
             {{0, 1000, 1, 150, "strength"}}
+        }},
+        {"ssao", {
+            {{0, 2, 1, 0, "method (no, classic, HBAO)"}, {0, 2, 1, 0, "debug"}},
+            {{1, 64, 1, 16, "SSAO: samples"}, {1, 100, 1, 20, "SSAO: bias"}},
+            {{1, 16, 1, 8, "HBAO: directions"}, {1, 16, 1, 4, "HBAO: steps"}, {-30, 60, 1, 0, "HBAO: angle bias"}},
+            {{1, 16, 1, 1, "Filter: width"}}
         }}
     }, this);
     LightPanel->move(0, 0);
@@ -89,7 +95,9 @@ void Window::onInit()
     SponzaModel.Transform.scale(0.01f);
 
     Effect_NOAO.emplace("noao");
-    Effect_NoAOFilter.emplace("no_aofilter");
+    Effect_SSAO_Classic.emplace("ssao_classic");
+    Effect_SSAO_HBAO.emplace("ssao_hbao");
+    Effect_NoAOFilter.emplace("aofilter");
 
     Light_Ambient.emplace("light_ambient");
     Light_Point.emplace("light_point");
@@ -143,12 +151,56 @@ void Window::onRender()
     UnbindTextures();
 
     /* SSAO pass */
+    const int SSOAMethod = LightPanel->Value(4, 0, 0);
+    const int DebugMode = LightPanel->Value(4, 0, 1);
+    const int SSAO_SampleCount = LightPanel->Value(4, 1, 0);
+    const float SSAO_Bias = static_cast<float>(LightPanel->Value(4, 1, 1)) * 0.01;
+    const int HBAO_Directions = LightPanel->Value(4, 2, 0);
+    const int HBAO_Steps = LightPanel->Value(4, 2, 1);
+    const float HBAO_AngleBias = static_cast<float>(LightPanel->Value(4, 2, 2));
+    const int Filter_Width = LightPanel->Value(4, 3, 0);
+
+    const QMatrix4x4 Projection = Camera.GetProjection();
+    const QMatrix4x4 InvProjection = Projection.inverted();
+    const QVector2D TexelSize(
+        1.0f / static_cast<float>(RenderWidth),
+        1.0f / static_cast<float>(RenderHeight)
+    );
+
     FBO_SSAO.BindAsDst(true);
     FBO_DefferedRender.BindAsSrc(2, 0);
     FBO_DefferedRender.BindAsSrc(3, 1);
-    {
-        auto &Prog {Effect_NOAO->Setup()};
+
+    const auto SetSharedAO {[&]( auto &Prog ){
+        Prog.setUniformValue(0, 0);
+        Prog.setUniformValue(1, 1);
+        Prog.setUniformValue(5, InvProjection);
+        Prog.setUniformValue(6, Projection);
+        Prog.setUniformValue(7, TexelSize);
+    }};
+
+    switch (SSOAMethod) {
+    case 1: { // classic hemisphere SSAO
+        auto &Prog {Effect_SSAO_Classic->Setup()};
+        SetSharedAO(Prog);
+        Prog.setUniformValue(2, SSAO_SampleCount); // samples
+        Prog.setUniformValue(3, SSAO_Bias); // bias
+        Effect_SSAO_Classic->Execute();
+        break;
+    }
+    case 2: { // HBAO
+        auto &Prog {Effect_SSAO_HBAO->Setup()};
+        SetSharedAO(Prog);
+        Prog.setUniformValue(2, HBAO_Directions); // directions
+        Prog.setUniformValue(3, HBAO_Steps); // steps
+        Prog.setUniformValue(4, HBAO_AngleBias); // degrees
+        Effect_SSAO_HBAO->Execute();
+        break;
+    }
+    default: // none
+        Effect_NOAO->Setup();
         Effect_NOAO->Execute();
+        break;
     }
     UnbindFBO();
     UnbindTextures();
@@ -159,84 +211,98 @@ void Window::onRender()
     {
         auto &Prog {Effect_NoAOFilter->Setup()};
         Prog.setUniformValue(0, 0);
+        Prog.setUniformValue(1, Filter_Width); // blur radius in pixels
         Effect_NoAOFilter->Execute();
     }
     UnbindFBO();
     UnbindTextures();
 
     /* Light pass */
-    FBO_Lighting.BindAsDst(true);
-    FBO_DefferedRender.BindAsSrc(0, 0);
-    FBO_DefferedRender.BindAsSrc(1, 1);
-    FBO_DefferedRender.BindAsSrc(2, 2);
-    FBO_DefferedRender.BindAsSrc(3, 3);
-    FBO_AOFilter.BindAsSrc(0, 4);
+    if (DebugMode == 0)
     {
-        const QMatrix4x4 View = Camera.GetView();
-        const QMatrix4x4 InvProjection = Camera.GetProjection().inverted();
-
-        OpenGLExtraFunctions->glEnable(GL_BLEND);
-        OpenGLExtraFunctions->glBlendFunc(GL_ONE, GL_ONE);
+        FBO_Lighting.BindAsDst(true);
+        FBO_DefferedRender.BindAsSrc(0, 0);
+        FBO_DefferedRender.BindAsSrc(1, 1);
+        FBO_DefferedRender.BindAsSrc(2, 2);
+        FBO_DefferedRender.BindAsSrc(3, 3);
+        FBO_AOFilter.BindAsSrc(0, 4);
         {
-            const float Ambient = LightPanel->Value(3, 0, 0) / 1000.0f;
+            const QMatrix4x4 View = Camera.GetView();
+            const QMatrix4x4 InvProjection = Camera.GetProjection().inverted();
 
-            auto &Prog {Light_Ambient->Setup()};
-            Prog.setUniformValue(0, 0);
-            Prog.setUniformValue(4, 4);
-            Prog.setUniformValue(5, Ambient);
-            Light_Ambient->Execute();
-        }
-        {
-            const auto P = [this](int Row, int Slider) {
-                return static_cast<float>(LightPanel->Value(1, Row, Slider));
-            };
-            const QVector3D WorldPos(P(0, 0) / 100.0f, P(0, 1) / 100.0f, P(0, 2) / 100.0f);
-            const QVector3D PosView = (View * QVector4D(WorldPos, 1.0f)).toVector3DAffine();
-            const QVector3D Color(P(1, 0) / 255.0f, P(1, 1) / 255.0f, P(1, 2) / 255.0f);
+            OpenGLExtraFunctions->glEnable(GL_BLEND);
+            OpenGLExtraFunctions->glBlendFunc(GL_ONE, GL_ONE);
+            {
+                const float Ambient = LightPanel->Value(3, 0, 0) / 1000.0f;
 
-            auto &Prog {Light_Point->Setup()};
-            Prog.setUniformValue(0, 0);
-            Prog.setUniformValue(1, 1);
-            Prog.setUniformValue(2, 2);
-            Prog.setUniformValue(3, 3);
-            Prog.setUniformValue(5, InvProjection);
-            Prog.setUniformValue(6, PosView);
-            Prog.setUniformValue(7, Color);
-            Light_Point->Execute();
-        }
-        {
-            const auto P = [this](int Row, int Slider) {
-                return static_cast<float>(LightPanel->Value(2, Row, Slider));
-            };
-            const float Azimuth = P(0, 0) / 3600.0f * 2.0f * static_cast<float>(M_PI);
-            const float Elevation = P(0, 1) / 900.0f * static_cast<float>(M_PI * 0.5);
-            const QVector3D WorldDir = QVector3D(
-                std::cos(Elevation) * std::sin(Azimuth),
-                std::sin(Elevation),
-                std::cos(Elevation) * std::cos(Azimuth)
-            ).normalized();
-            const QVector3D DirView = View.mapVector(WorldDir);
-            const QVector3D Color(P(1, 0) / 255.0f, P(1, 1) / 255.0f, P(1, 2) / 255.0f);
+                auto &Prog {Light_Ambient->Setup()};
+                Prog.setUniformValue(0, 0);
+                Prog.setUniformValue(4, 4);
+                Prog.setUniformValue(5, Ambient);
+                Light_Ambient->Execute();
+            }
+            {
+                const auto P = [this](int Row, int Slider) {
+                    return static_cast<float>(LightPanel->Value(1, Row, Slider));
+                };
+                const QVector3D WorldPos(P(0, 0) / 100.0f, P(0, 1) / 100.0f, P(0, 2) / 100.0f);
+                const QVector3D PosView = (View * QVector4D(WorldPos, 1.0f)).toVector3DAffine();
+                const QVector3D Color(P(1, 0) / 255.0f, P(1, 1) / 255.0f, P(1, 2) / 255.0f);
 
-            auto &Prog {Light_Dir->Setup()};
-            Prog.setUniformValue(0, 0);
-            Prog.setUniformValue(1, 1);
-            Prog.setUniformValue(2, 2);
-            Prog.setUniformValue(3, 3);
-            Prog.setUniformValue(5, InvProjection);
-            Prog.setUniformValue(6, DirView);
-            Prog.setUniformValue(7, Color);
-            Light_Dir->Execute();
+                auto &Prog {Light_Point->Setup()};
+                Prog.setUniformValue(0, 0);
+                Prog.setUniformValue(1, 1);
+                Prog.setUniformValue(2, 2);
+                Prog.setUniformValue(3, 3);
+                Prog.setUniformValue(5, InvProjection);
+                Prog.setUniformValue(6, PosView);
+                Prog.setUniformValue(7, Color);
+                Light_Point->Execute();
+            }
+            {
+                const auto P = [this](int Row, int Slider) {
+                    return static_cast<float>(LightPanel->Value(2, Row, Slider));
+                };
+                const float Azimuth = P(0, 0) / 3600.0f * 2.0f * static_cast<float>(M_PI);
+                const float Elevation = P(0, 1) / 900.0f * static_cast<float>(M_PI * 0.5);
+                const QVector3D WorldDir = QVector3D(
+                    std::cos(Elevation) * std::sin(Azimuth),
+                    std::sin(Elevation),
+                    std::cos(Elevation) * std::cos(Azimuth)
+                ).normalized();
+                const QVector3D DirView = View.mapVector(WorldDir);
+                const QVector3D Color(P(1, 0) / 255.0f, P(1, 1) / 255.0f, P(1, 2) / 255.0f);
+
+                auto &Prog {Light_Dir->Setup()};
+                Prog.setUniformValue(0, 0);
+                Prog.setUniformValue(1, 1);
+                Prog.setUniformValue(2, 2);
+                Prog.setUniformValue(3, 3);
+                Prog.setUniformValue(5, InvProjection);
+                Prog.setUniformValue(6, DirView);
+                Prog.setUniformValue(7, Color);
+                Light_Dir->Execute();
+            }
+            OpenGLExtraFunctions->glBlendFunc(GL_ONE, GL_ZERO);
+            OpenGLExtraFunctions->glDisable(GL_BLEND);
         }
-        OpenGLExtraFunctions->glBlendFunc(GL_ONE, GL_ZERO);
-        OpenGLExtraFunctions->glDisable(GL_BLEND);
+        UnbindFBO();
+        UnbindTextures();
     }
-    UnbindFBO();
-    UnbindTextures();
 
     /* AA/copy - final pass */
     // default FBO
-    FBO_Lighting.BindAsSrc(0, 0);
+    switch (DebugMode) {
+    case 1: // raw SSAO buffer
+        FBO_SSAO.BindAsSrc(0, 0);
+        break;
+    case 2: // filtered SSAO buffer
+        FBO_AOFilter.BindAsSrc(0, 0);
+        break;
+    default: // lit frame
+        FBO_Lighting.BindAsSrc(0, 0);
+        break;
+    }
     {
         auto &Prog {PostProc_NOAA->Setup()};
         Prog.setUniformValue(0, 0);
@@ -251,6 +317,9 @@ void Window::onRender()
 
 void Window::onResize(const size_t width, const size_t height)
 {
+    RenderWidth = width;
+    RenderHeight = height;
+
     // Configure viewport
     glViewport(0, 0, static_cast<GLint>(width), static_cast<GLint>(height));
 

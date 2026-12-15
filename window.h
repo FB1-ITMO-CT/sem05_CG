@@ -9,6 +9,8 @@
 
 #include <set>
 
+#include <QVector2D>
+
 #include <QElapsedTimer>
 #include <QOpenGLBuffer>
 #include <QOpenGLShaderProgram>
@@ -89,7 +91,11 @@ private:
          */
         FBO_Lighting {{gl_format::RGB16F}};
 
+    size_t RenderWidth {1}, RenderHeight {1};
+
     std::optional<full_screen_prim> Effect_NOAO {};
+    std::optional<full_screen_prim> Effect_SSAO_Classic {};
+    std::optional<full_screen_prim> Effect_SSAO_HBAO {};
     std::optional<full_screen_prim> Effect_NoAOFilter {};
 
     std::optional<full_screen_prim> Light_Ambient {};
