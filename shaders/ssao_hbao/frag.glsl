@@ -1,14 +1,13 @@
-// TODO: replace with HBAO, currently it copies classic SSAO as a template.
-
-/* Classic hemisphere SSAO - fragment shader */
+/* Horizon-based SSAO - fragment shader */
 #version 330 core
 #extension GL_ARB_separate_shader_objects : enable
 #extension GL_ARB_explicit_uniform_location : enable
 
 layout(location = 0) uniform sampler2D U_Normals;
 layout(location = 1) uniform sampler2D U_Depth;
-layout(location = 2) uniform int U_SampleCount;
-layout(location = 3) uniform float U_Bias;
+layout(location = 2) uniform int U_DirectionCount;
+layout(location = 3) uniform int U_StepCount;
+layout(location = 4) uniform float U_AngleBias;
 layout(location = 5) uniform mat4 U_InvProjection;
 layout(location = 6) uniform mat4 U_Projection;
 layout(location = 7) uniform vec2 U_TexelSize;
@@ -25,16 +24,6 @@ float Hash12(vec2 p)
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.x + p3.y) * p3.z);
-}
-
-/* Orthonormal basis around n */
-void MakeONB(vec3 n, out vec3 b1, out vec3 b2)
-{
-  float Sign = (n.z >= 0.0) ? 1.0 : -1.0;
-  float a = -1.0 / (Sign + n.z);
-  float b = n.x * n.y * a;
-  b1 = vec3(1.0 + Sign * n.x * n.x * a, Sign * b, -Sign * n.x);
-  b2 = vec3(b, Sign + n.y * n.y * a, -n.y);
 }
 
 vec2 SignNotZero(vec2 v)
@@ -58,15 +47,9 @@ vec3 ReconstructViewPos(vec2 uv, float depth)
   return Pos.xyz / Pos.w;
 }
 
-/* Van der Corput radical inverse in base 2: bit-reverse, map to [0,1). */
-float RadicalInverse2(uint bits)
+float pseudo_cross( vec2 A, vec2 B )
 {
-  bits = (bits << 16u) | (bits >> 16u);
-  bits = ((bits & 0x55555555u) << 1u) | ((bits & 0xAAAAAAAAu) >> 1u);
-  bits = ((bits & 0x33333333u) << 2u) | ((bits & 0xCCCCCCCCu) >> 2u);
-  bits = ((bits & 0x0F0F0F0Fu) << 4u) | ((bits & 0xF0F0F0F0u) >> 4u);
-  bits = ((bits & 0x00FF00FFu) << 8u) | ((bits & 0xFF00FF00u) >> 8u);
-  return float(bits) * 2.3283064365386963e-10; // 1 / 2^32
+  return A.x * B.y - B.x * A.y;
 }
 
 void main()
@@ -77,50 +60,50 @@ void main()
   vec3 P = ReconstructViewPos(uv, texture(U_Depth, uv).r);
   vec3 N = DecodeNormal(texture(U_Normals, uv).rg);
 
+  float BaseAngle = TAU * PixelRandom;
+  float InvDirectionsCount = 1.0 / float(U_DirectionCount);
+  float AngleStep = TAU * InvDirectionsCount;
+  float AngleBias = U_AngleBias;
+  vec2 TexelSize = U_TexelSize;
 
-  /* Randomly rotated ONB */
-  float angle = TAU * PixelRandom;
-  float cosA = cos(angle), sinA = sin(angle);
-  vec3 T, B;
-  MakeONB(N, T, B);
-  vec3 t1 =  T * cosA + B * sinA;
-  vec3 t2 = -T * sinA + B * cosA;
+  int Steps = U_StepCount;
+  float Radius = float(Steps);
+  float InvRadius2 = 1.0 / (Radius * Radius);
 
-  int count = U_SampleCount;
-  float radius = 2.0;
-  float bias = U_Bias;
-  float occlusion = 0.0;
+  float DirOcclusionBase = sin(U_AngleBias);
+  float DirOcclusionNorm = 1.0 / (1.0 - DirOcclusionBase);
 
-  for (int i = 0; i < count; ++i)
+  float Occlusion = 0.0;
+
+  for (int i = 0; i < U_DirectionCount; ++i)
   {
-    /* Hammersley point in [0,1)^2 */
-    float u1 = RadicalInverse2(uint(i));
-    float u2 = (float(i) + 0.5) / float(count);
+    float Angle = BaseAngle + float(i) * AngleStep;
 
-    /* Sample point */
-    float phi = TAU * u1;
-    float sinTheta = sqrt(u2);
-    float cosTheta = sqrt(1.0 - u2);
-    vec3 hemi = vec3(sinTheta * cos(phi), sinTheta * sin(phi), cosTheta);
-    vec3 sampleP = P + (hemi.x * t1 + hemi.y * t2 + hemi.z * N) * radius;
+    vec2 Dir = vec2(cos(Angle), sin(Angle)) * TexelSize;
 
-    vec4 clip = U_Projection * vec4(sampleP, 1.0);
-    vec2 sUV = clip.xy / clip.w * 0.5 + 0.5;
+    float POcc = 0.0, NOcc = 0.0;
 
-    /* Not skipping when outside the screen.
-     * Sampler is set to clamp-to-edge, so it is somewhat reasonable to still test.
-     */
-    // if (any(lessThan(sUV, vec2(0.0))) || any(greaterThan(sUV, vec2(1.0))))
-    //   continue;
+    vec2 Puv = uv + Dir, Nuv = uv - Dir;
 
-    float sdepth = texture(U_Depth, sUV).r;
-    vec4 sNdc = vec4(sUV * 2.0 - 1.0, sdepth * 2.0 - 1.0, 1.0);
-    vec4 sViewH = U_InvProjection * sNdc;
-    float actualZ = sViewH.z / sViewH.w;
+    for (int j = 0; j < Steps; j++)
+    {
+      vec3 PHorizon = ReconstructViewPos(Puv, texture(U_Depth, Puv).r) - P;
+      vec3 NHorizon = ReconstructViewPos(Nuv, texture(U_Depth, Nuv).r) - P;
 
-    float rangeCheck = smoothstep(0.0, 1.0, radius / max(abs(P.z - actualZ), 1e-6));
-    occlusion += ((actualZ >= sampleP.z + bias) ? 1.0 : 0.0) * rangeCheck;
+      float PWeight = max(0.0, 1.0 - dot(PHorizon, PHorizon) * 0.5 * InvRadius2);
+      float NWeight = max(0.0, 1.0 - dot(NHorizon, NHorizon) * 0.5 * InvRadius2);
+
+      float CurPOcc = max(0.0, dot(normalize(PHorizon), N) - DirOcclusionBase) * PWeight;
+      float CurNOcc = max(0.0, dot(normalize(NHorizon), N) - DirOcclusionBase) * NWeight;
+
+      POcc = max(POcc, CurPOcc);
+      NOcc = max(NOcc, CurNOcc);
+
+      Puv += Dir; Nuv -= Dir;
+    }
+
+    Occlusion += (POcc + NOcc) * DirOcclusionNorm * 0.5;
   }
 
-  OUT_Occlusion = clamp(1.0 - occlusion / float(count), 0.0, 1.0);
+  OUT_Occlusion = clamp(1.0 - Occlusion * InvDirectionsCount, 0.0, 1.0);
 }

@@ -169,7 +169,7 @@ void Window::onRender()
     const float SSAO_Bias = static_cast<float>(LightPanel->Value(4, 1, 1)) * 0.01;
     const int HBAO_Directions = LightPanel->Value(4, 2, 0);
     const int HBAO_Steps = LightPanel->Value(4, 2, 1);
-    const float HBAO_AngleBias = static_cast<float>(LightPanel->Value(4, 2, 2));
+    const float HBAO_AngleBias = static_cast<float>(LightPanel->Value(4, 2, 2)) * (M_PI / 180.f);
     const int Filter_Width = LightPanel->Value(4, 3, 0);
 
     const QMatrix4x4 Projection = Camera.GetProjection();

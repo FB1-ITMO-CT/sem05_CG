@@ -75,7 +75,6 @@ void main()
   vec3 P = ReconstructViewPos(uv, texture(U_Depth, uv).r);
   vec3 N = DecodeNormal(texture(U_Normals, uv).rg);
 
-
   /* Randomly rotated ONB */
   float angle = TAU * PixelRandom;
   float cosA = cos(angle), sinA = sin(angle);
@@ -85,7 +84,7 @@ void main()
   vec3 t2 = -T * sinA + B * cosA;
 
   int count = U_SampleCount;
-  float radius = 2.0;
+  float radius = 0.25;
   float bias = U_Bias;
   float occlusion = 0.0;
 
