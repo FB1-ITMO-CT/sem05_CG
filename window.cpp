@@ -27,21 +27,21 @@ Window::Window()
 
     LightPanel = new slider_panel({
         {"point light", {
-            {{-1000, 1000, 1, 0, "X"}, {-1000, 1000, 1, 300, "Y"}, {-1000, 1000, 1, 0, "Z"}},
-            {{0, 255, 1, 255, "R"}, {0, 255, 1, 255, "G"}, {0, 255, 1, 255, "B"}}
+            {{-1000, 1000, 1, 0, "X"}, {-1000, 1000, 1, 150, "Y"}, {-1000, 1000, 1, 0, "Z"}},
+            {{0, 500, 1, 300, "R"}, {0, 500, 1, 100, "G"}, {0, 500, 1, 200, "B"}}
         }},
         {"dir. light", {
             {{0, 3600, 1, 0, "azimuth"}, {-900, 900, 1, 450, "elevation"}},
-            {{0, 255, 1, 255, "R"}, {0, 255, 1, 255, "G"}, {0, 255, 1, 255, "B"}}
+            {{0, 500, 1, 100, "R"}, {0, 500, 1, 200, "G"}, {0, 500, 1, 100, "B"}}
         }},
         {"ambient", {
-            {{0, 1000, 1, 150, "strength"}}
+            {{0, 2000, 1, 600, "strength"}}
         }},
         {"ssao", {
-            {{0, 2, 1, 0, "method (no, classic, HBAO)"}, {0, 2, 1, 0, "debug"}},
-            {{4, 256, 4, 32, "SSAO: samples"}, {0, 200, 1, 20, "SSAO: bias"}, {1, 100, 1, 20, "SSAO: radius"}},
-            {{2, 16, 2, 4, "HBAO: dirs"}, {2, 32, 1, 8, "HBAO: steps"}, {0, 45, 1, 15, "HBAO: bias"}, {100, 800, 1, 200, "HBAO: radius"}},
-            {{1, 16, 1, 1, "Filter: width"}}
+            {{0, 2, 1, 2, "method (no, classic, HBAO)"}, {0, 2, 1, 0, "debug"}},
+            {{4, 256, 4, 64, "SSAO: samples"}, {0, 200, 1, 10, "SSAO: bias"}, {1, 100, 1, 20, "SSAO: radius"}},
+            {{2, 16, 1, 4, "HBAO: dirs"}, {2, 32, 1, 12, "HBAO: steps"}, {0, 45, 1, 8, "HBAO: bias"}, {100, 800, 1, 300, "HBAO: radius"}},
+            {{1, 16, 1, 3, "Filter: width"}}
         }},
         {"morbing", {
             {{0, 1000, 1, 0, "spheriphication"}},
@@ -115,6 +115,7 @@ void Window::onInit()
     Light_Dir.emplace("light_dir");
 
     PostProc_NOAA.emplace("noaa");
+    PostProc_FXAAPre.emplace("fxaa_pre");
     PostProc_FXAA.emplace("fxaa");
     Debug_1UNorm.emplace("debug_1unorm");
 
@@ -287,7 +288,7 @@ void Window::onRender()
                 };
                 const QVector3D WorldPos(P(0, 0) / 100.0f, P(0, 1) / 100.0f, P(0, 2) / 100.0f);
                 const QVector3D PosView = (View * QVector4D(WorldPos, 1.0f)).toVector3DAffine();
-                const QVector3D Color(P(1, 0) / 255.0f, P(1, 1) / 255.0f, P(1, 2) / 255.0f);
+                const QVector3D Color(P(1, 0) * .01f, P(1, 1) * .01f, P(1, 2) * .01f);
 
                 auto &Prog {Light_Point->Setup()};
                 Prog.setUniformValue(0, 0);
@@ -311,7 +312,7 @@ void Window::onRender()
                     std::cos(Elevation) * std::cos(Azimuth)
                 ).normalized();
                 const QVector3D DirView = View.mapVector(WorldDir);
-                const QVector3D Color(P(1, 0) / 255.0f, P(1, 1) / 255.0f, P(1, 2) / 255.0f);
+                const QVector3D Color(P(1, 0) * .01f, P(1, 1) * .01f, P(1, 2) * .01f);
 
                 auto &Prog {Light_Dir->Setup()};
                 Prog.setUniformValue(0, 0);
@@ -331,16 +332,30 @@ void Window::onRender()
     }
 
     /* AA/copy - final pass */
-    // default FBO
-    FBO_Lighting.BindAsSrc(0, 0);
     switch (AAMethod) {
     case 1: { // FXAA
+        // Preprocess HDR lighting into clamped RGBA with luminance in alpha
+        FBO_FXAA.BindAsDst(true);
+        FBO_Lighting.BindAsSrc(0, 0);
+        {
+            auto &Prog {PostProc_FXAAPre->Setup()};
+            Prog.setUniformValue(0, 0);
+            PostProc_FXAAPre->Execute();
+        }
+        UnbindFBO();
+        UnbindTextures();
+
+        // default FBO
+        FBO_FXAA.BindAsSrc(0, 0);
         auto &Prog {PostProc_FXAA->Setup()};
         Prog.setUniformValue(0, 0);
+        Prog.setUniformValue(1, TexelSize);
         PostProc_FXAA->Execute();
         break;
     }
     default: { // no AA
+        // default FBO
+        FBO_Lighting.BindAsSrc(0, 0);
         auto &Prog {PostProc_NOAA->Setup()};
         Prog.setUniformValue(0, 0);
         PostProc_NOAA->Execute();
@@ -377,6 +392,7 @@ void Window::onResize(const size_t width, const size_t height)
     FBO_SSAO.Resize(width, height);
     FBO_AOFilter.Resize(width, height);
     FBO_Lighting.Resize(width, height);
+    FBO_FXAA.Resize(width, height);
 }
 
 void Window::keyPressEvent(QKeyEvent *Event)

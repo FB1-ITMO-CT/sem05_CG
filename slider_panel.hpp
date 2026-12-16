@@ -43,7 +43,7 @@ public:
         setAttribute(Qt::WA_TranslucentBackground, true);
         setStyleSheet(
             "QTabWidget { background-color: rgba(20, 20, 20, 140); }"
-            "QTabWidget::pane { border: 1px solid rgba(255, 255, 255, 60); background: transparent; }"
+            "QTabWidget::pane { border: 1px solid rgba(255, 255, 255, 60); background: rgba(0, 0, 0, 125); }"
             "QTabBar { background-color: rgba(20, 20, 20, 140); }"
             "QTabBar::tab { background: rgba(40, 40, 40, 160); color: white; padding: 4px 10px; }"
             "QTabBar::tab:selected { background: rgba(80, 80, 80, 200); }"

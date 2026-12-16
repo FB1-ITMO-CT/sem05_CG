@@ -75,7 +75,7 @@ void main()
   int Steps = clamp(U_StepCount, 1, 32);
   float RadiusScale = clamp(U_RadiusScale, 0.25, 16.0);
 
-  float Radius = ViewSpaceRadius * float(Steps) * RadiusScale;
+  float Radius = ViewSpaceRadius * (float(Steps) * 1.5 + 3.0) * RadiusScale;
 
   float DirOcclusionBase = sin(U_AngleBias);
   float DirOcclusionNorm = 1.0 / (1.0 - DirOcclusionBase);
@@ -87,14 +87,21 @@ void main()
     float Angle = BaseAngle + float(i) * AngleStep;
 
     vec2 BaseDir = vec2(cos(Angle), sin(Angle)) * TexelSize;
-    vec2 Dir = BaseDir * RadiusScale;
-
-    vec2 StepUV = uv + BaseDir;
+    vec2 StepUV = uv;
 
     float LastRawOcc = 0.0;
 
-    for (int j = 0; j < Steps; j++)
+    for (int j = 0; j <= Steps; j++)
     {
+      if (j == 0)
+        StepUV += BaseDir;
+      else if (j < (Steps + 1) / 2)
+        StepUV += BaseDir * RadiusScale;
+      else if (j < Steps)
+        StepUV += BaseDir * RadiusScale * 2.0;
+      else
+        StepUV += BaseDir * RadiusScale * 4.0;
+
       vec2 SampleUV = (floor(StepUV / TexelSize) + 0.5) * TexelSize;
       vec3 Horizon = ReconstructViewPos(SampleUV, texture(U_Depth, SampleUV).r) - P;
 
@@ -109,8 +116,6 @@ void main()
 
         LastRawOcc = RawOcc;
       }
-
-      StepUV += Dir;
     }
   }
 

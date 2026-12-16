@@ -87,9 +87,12 @@ private:
          */
         FBO_SSAO {{gl_format::R16_UNorm}},
         FBO_AOFilter {{gl_format::R16_UNorm}},
-        /* 1. Color - 3x 10 bit (UNorm)
+        /* 1. Color - 3x 16 bit (float)
          */
-        FBO_Lighting {{gl_format::RGB16F}};
+        FBO_Lighting {{gl_format::RGB16F}},
+        /* FXAA source: RGB color + alpha luminance - 4x 8 bit (UNorm)
+         */
+        FBO_FXAA {{gl_format::RGBA8_UNorm}};
 
     size_t RenderWidth {1}, RenderHeight {1};
 
@@ -103,6 +106,7 @@ private:
     std::optional<full_screen_prim> Light_Dir {};
 
     std::optional<full_screen_prim> PostProc_NOAA {};
+    std::optional<full_screen_prim> PostProc_FXAAPre {};
     std::optional<full_screen_prim> PostProc_FXAA {};
     std::optional<full_screen_prim> Debug_1UNorm {};
 
