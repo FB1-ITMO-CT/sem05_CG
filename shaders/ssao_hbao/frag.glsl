@@ -17,7 +17,8 @@ layout(location = 0) in vec2 IN_ScreenCoord;
 
 layout(location = 0) out float OUT_Occlusion;
 
-const float TAU = 6.28318530718;
+const float PI = 3.141592653589793;
+const float TAU = PI * 2.0;
 
 /* Per-pixel pseudo-random value in [0, 1). */
 float Hash12(vec2 p)
@@ -59,8 +60,10 @@ void main()
   float PixelRandom = Hash12(gl_FragCoord.xy);
 
   vec3 P = ReconstructViewPos(uv, texture(U_Depth, uv).r);
-  // vec3 N = DecodeNormal(texture(U_Normals, uv).rg);
-  vec3 N = normalize(cross(dFdx(P), dFdy(P)));
+  vec3 dPdx = dFdx(P), dPdy = dFdy(P);
+  vec3 N = normalize(cross(dPdx, dPdy));
+
+  float ViewSpaceRadius = abs(P.z) * U_TexelSize.y / U_Projection[1][1];;
 
   float BaseAngle = TAU * PixelRandom;
   int DirectionCount = clamp(U_DirectionCount, 2, 32);
@@ -71,7 +74,7 @@ void main()
 
   int Steps = clamp(U_StepCount, 1, 32);
   float RadiusScale = clamp(U_RadiusScale, 0.25, 16.0);
-  float Radius = float(Steps) * RadiusScale;
+  float Radius = ViewSpaceRadius * float(Steps) * RadiusScale;
   float InvRadius2 = 1.0 / (Radius * Radius);
 
   float DirOcclusionBase = sin(U_AngleBias);
@@ -79,35 +82,35 @@ void main()
 
   float Occlusion = 0.0;
 
-  for (int i = 0; i < DirectionCount; ++i)
+  for (int i = 0; i < DirectionCount * 2; ++i)
   {
     float Angle = BaseAngle + float(i) * AngleStep;
 
-    vec2 Dir = vec2(cos(Angle), sin(Angle)) * TexelSize * min(1.0, RadiusScale);
-    vec2 Puv = uv + Dir, Nuv = uv - Dir;
-    Dir *= max(1.0, RadiusScale);
+    vec2 BaseDir = vec2(cos(Angle), sin(Angle)) * TexelSize;
+    vec2 Dir = BaseDir * RadiusScale;
 
-    float POcc = 0.0, NOcc = 0.0;
+    vec2 StepUV = uv + BaseDir;
+
+    float LastRawOcc = 0.0;
 
     for (int j = 0; j < Steps; j++)
     {
-      vec3 PHorizon = ReconstructViewPos(Puv, texture(U_Depth, Puv).r) - P;
-      vec3 NHorizon = ReconstructViewPos(Nuv, texture(U_Depth, Nuv).r) - P;
+      vec3 Horizon = ReconstructViewPos(StepUV, texture(U_Depth, StepUV).r) - P;
+      float RawOcc = max(0.0, dot(normalize(Horizon), N) - DirOcclusionBase) * DirOcclusionNorm;
 
-      float PWeight = max(0.0, 1.0 - dot(PHorizon, PHorizon) * 0.5 * InvRadius2);
-      float NWeight = max(0.0, 1.0 - dot(NHorizon, NHorizon) * 0.5 * InvRadius2);
+      float DeltaOcc = RawOcc - LastRawOcc;
+      if (DeltaOcc > 0.0)
+      {
+        float Weight = max(0.0, 1.0 - dot(Horizon, Horizon) * InvRadius2);
+        Occlusion += DeltaOcc * Weight;
 
-      float CurPOcc = max(0.0, dot(normalize(PHorizon), N) - DirOcclusionBase) * PWeight;
-      float CurNOcc = max(0.0, dot(normalize(NHorizon), N) - DirOcclusionBase) * NWeight;
+        LastRawOcc = RawOcc;
+      }
 
-      POcc = max(POcc, CurPOcc);
-      NOcc = max(NOcc, CurNOcc);
-
-      Puv += Dir; Nuv -= Dir;
+      StepUV += Dir;
     }
-
-    Occlusion += (POcc + NOcc) * DirOcclusionNorm * 0.5;
   }
 
   OUT_Occlusion = clamp(1.0 - Occlusion * InvDirectionsCount, 0.0, 1.0);
 }
+

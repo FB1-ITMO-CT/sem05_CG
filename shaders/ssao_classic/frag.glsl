@@ -74,10 +74,8 @@ void main()
   float PixelRandom = Hash12(gl_FragCoord.xy);
 
   vec3 P = ReconstructViewPos(uv, texture(U_Depth, uv).r);
-  // vec3 N = DecodeNormal(texture(U_Normals, uv).rg);
   vec3 N = normalize(cross(dFdx(P), dFdy(P)));
 
-  /* Randomly rotated ONB */
   float angle = TAU * PixelRandom;
   float cosA = cos(angle), sinA = sin(angle);
   vec3 T, B;
@@ -96,28 +94,22 @@ void main()
     float u1 = RadicalInverse2(uint(i));
     float u2 = (float(i) + 0.5) / float(count);
 
-    /* Sample point */
+    float CurRadius = radius * float(i + 2) / float(count + 2);
     float phi = TAU * u1;
     float sinTheta = sqrt(u2);
     float cosTheta = sqrt(1.0 - u2);
     vec3 hemi = vec3(sinTheta * cos(phi), sinTheta * sin(phi), cosTheta);
-    vec3 sampleP = P + (hemi.x * t1 + hemi.y * t2 + hemi.z * N) * radius;
+    vec3 sampleP = P + (hemi.x * t1 + hemi.y * t2 + hemi.z * N) * CurRadius;
 
     vec4 clip = U_Projection * vec4(sampleP, 1.0);
     vec2 sUV = clip.xy / clip.w * 0.5 + 0.5;
-
-    /* Not skipping when outside the screen.
-     * Sampler is set to clamp-to-edge, so it is somewhat reasonable to still test.
-     */
-    // if (any(lessThan(sUV, vec2(0.0))) || any(greaterThan(sUV, vec2(1.0))))
-    //   continue;
 
     float sdepth = texture(U_Depth, sUV).r;
     vec4 sNdc = vec4(sUV * 2.0 - 1.0, sdepth * 2.0 - 1.0, 1.0);
     vec4 sViewH = U_InvProjection * sNdc;
     float actualZ = sViewH.z / sViewH.w;
 
-    float rangeCheck = smoothstep(0.0, 1.0, radius / max(abs(P.z - actualZ), 1e-6));
+    float rangeCheck = smoothstep(0.0, 1.0, CurRadius / max(abs(P.z - actualZ), 1e-6));
     occlusion += ((actualZ >= sampleP.z + bias) ? 1.0 : 0.0) * rangeCheck;
   }
 

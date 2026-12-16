@@ -40,7 +40,7 @@ Window::Window()
         {"ssao", {
             {{0, 2, 1, 0, "method (no, classic, HBAO)"}, {0, 2, 1, 0, "debug"}},
             {{4, 256, 4, 32, "SSAO: samples"}, {1, 200, 1, 20, "SSAO: bias"}, {1, 100, 1, 20, "SSAO: radius"}},
-            {{2, 16, 2, 8, "HBAO: dirs"}, {2, 16, 1, 4, "HBAO: steps"}, {-15, 45, 1, 15, "HBAO: bias"}, {50, 400, 1, 150, "HBAO: radius"}},
+            {{2, 16, 2, 4, "HBAO: dirs"}, {2, 32, 1, 8, "HBAO: steps"}, {0, 45, 1, 15, "HBAO: bias"}, {100, 800, 1, 200, "HBAO: radius"}},
             {{1, 16, 1, 1, "Filter: width"}}
         }},
         {"morbing", {

@@ -23,7 +23,7 @@
 
 # Build config
 !/CMakeLists.txt
-!/resources.qrc
+!/*.qrc
 
 # Public documentation
 !/README.md
