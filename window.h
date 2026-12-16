@@ -103,6 +103,8 @@ private:
     std::optional<full_screen_prim> Light_Dir {};
 
     std::optional<full_screen_prim> PostProc_NOAA {};
+    std::optional<full_screen_prim> PostProc_FXAA {};
+    std::optional<full_screen_prim> Debug_1UNorm {};
 
     bool animated_ = true;
 

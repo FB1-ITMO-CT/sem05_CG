@@ -39,13 +39,16 @@ Window::Window()
         }},
         {"ssao", {
             {{0, 2, 1, 0, "method (no, classic, HBAO)"}, {0, 2, 1, 0, "debug"}},
-            {{4, 256, 4, 32, "SSAO: samples"}, {1, 200, 1, 20, "SSAO: bias"}, {1, 100, 1, 20, "SSAO: radius"}},
+            {{4, 256, 4, 32, "SSAO: samples"}, {0, 200, 1, 20, "SSAO: bias"}, {1, 100, 1, 20, "SSAO: radius"}},
             {{2, 16, 2, 4, "HBAO: dirs"}, {2, 32, 1, 8, "HBAO: steps"}, {0, 45, 1, 15, "HBAO: bias"}, {100, 800, 1, 200, "HBAO: radius"}},
             {{1, 16, 1, 1, "Filter: width"}}
         }},
         {"morbing", {
             {{0, 1000, 1, 0, "spheriphication"}},
             {{0, 1000, 1, 0, "cubification"}}
+        }},
+        {"aa", {
+            {{0, 1, 1, 0, "method (no, FXAA)"}}
         }}
     }, this);
     LightPanel->move(0, 0);
@@ -112,6 +115,8 @@ void Window::onInit()
     Light_Dir.emplace("light_dir");
 
     PostProc_NOAA.emplace("noaa");
+    PostProc_FXAA.emplace("fxaa");
+    Debug_1UNorm.emplace("debug_1unorm");
 
     Timer.start();
 }
@@ -165,6 +170,7 @@ void Window::onRender()
     /* SSAO pass */
     const int SSOAMethod = LightPanel->Value(4, 0, 0);
     const int DebugMode = LightPanel->Value(4, 0, 1);
+    const int AAMethod = LightPanel->Value(6, 0, 0);
 
     const int SSAO_SampleCount = LightPanel->Value(4, 1, 0);
     const float SSAO_Bias = static_cast<float>(LightPanel->Value(4, 1, 1)) * 0.001;
@@ -224,6 +230,14 @@ void Window::onRender()
     UnbindFBO();
     UnbindTextures();
 
+    if (DebugMode == 1) { // raw SSAO buffer
+        FBO_SSAO.BindAsSrc(0, 0);
+        auto &Prog {Debug_1UNorm->Setup()};
+        Prog.setUniformValue(0, 0);
+        Debug_1UNorm->Execute();
+        goto Finish;
+    }
+
     /* SSAO filtering pass */
     FBO_AOFilter.BindAsDst(true);
     FBO_SSAO.BindAsSrc(0, 0);
@@ -236,8 +250,15 @@ void Window::onRender()
     UnbindFBO();
     UnbindTextures();
 
+    if (DebugMode == 2) { // filtered SSAO buffer
+        FBO_AOFilter.BindAsSrc(0, 0);
+        auto &Prog {Debug_1UNorm->Setup()};
+        Prog.setUniformValue(0, 0);
+        Debug_1UNorm->Execute();
+        goto Finish;
+    }
+
     /* Light pass */
-    if (DebugMode == 0)
     {
         FBO_Lighting.BindAsDst(true);
         FBO_DefferedRender.BindAsSrc(0, 0);
@@ -311,23 +332,23 @@ void Window::onRender()
 
     /* AA/copy - final pass */
     // default FBO
-    switch (DebugMode) {
-    case 1: // raw SSAO buffer
-        FBO_SSAO.BindAsSrc(0, 0);
-        break;
-    case 2: // filtered SSAO buffer
-        FBO_AOFilter.BindAsSrc(0, 0);
-        break;
-    default: // lit frame
-        FBO_Lighting.BindAsSrc(0, 0);
+    FBO_Lighting.BindAsSrc(0, 0);
+    switch (AAMethod) {
+    case 1: { // FXAA
+        auto &Prog {PostProc_FXAA->Setup()};
+        Prog.setUniformValue(0, 0);
+        PostProc_FXAA->Execute();
         break;
     }
-    {
+    default: { // no AA
         auto &Prog {PostProc_NOAA->Setup()};
         Prog.setUniformValue(0, 0);
         PostProc_NOAA->Execute();
+        break;
+    }
     }
 
+Finish:
     glFinish();
 
     if (animated_)
@@ -344,6 +365,9 @@ void Window::onResize(const size_t width, const size_t height)
 
     if (FpsLabel)
         FpsLabel->move(0, static_cast<int>(height) - FpsLabel->height());
+
+    if (LightPanel)
+        LightPanel->SetFullWidth(static_cast<int>(width));
 
     // Configure matrix
     Camera.Resize(width, height);

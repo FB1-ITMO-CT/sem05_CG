@@ -20,5 +20,9 @@
         <file>shaders/light_point/vert.glsl</file>
         <file>shaders/light_dir/frag.glsl</file>
         <file>shaders/light_dir/vert.glsl</file>
+        <file>shaders/debug_1unorm/frag.glsl</file>
+        <file>shaders/debug_1unorm/vert.glsl</file>
+        <file>shaders/fxaa/frag.glsl</file>
+        <file>shaders/fxaa/vert.glsl</file>
     </qresource>
 </RCC>
