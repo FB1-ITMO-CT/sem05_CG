@@ -63,7 +63,7 @@ void main()
   vec3 dPdx = dFdx(P), dPdy = dFdy(P);
   vec3 N = normalize(cross(dPdx, dPdy));
 
-  float ViewSpaceRadius = abs(P.z) * U_TexelSize.y / U_Projection[1][1];;
+  float ViewSpaceRadius = 0.5 * abs(P.z) * U_TexelSize.y / U_Projection[1][1];;
 
   float BaseAngle = TAU * PixelRandom;
   int DirectionCount = clamp(U_DirectionCount, 2, 32);
@@ -74,15 +74,15 @@ void main()
 
   int Steps = clamp(U_StepCount, 1, 32);
   float RadiusScale = clamp(U_RadiusScale, 0.25, 16.0);
+
   float Radius = ViewSpaceRadius * float(Steps) * RadiusScale;
-  float InvRadius2 = 1.0 / (Radius * Radius);
 
   float DirOcclusionBase = sin(U_AngleBias);
   float DirOcclusionNorm = 1.0 / (1.0 - DirOcclusionBase);
 
   float Occlusion = 0.0;
 
-  for (int i = 0; i < DirectionCount * 2; ++i)
+  for (int i = 0; i < DirectionCount; ++i)
   {
     float Angle = BaseAngle + float(i) * AngleStep;
 
@@ -95,13 +95,16 @@ void main()
 
     for (int j = 0; j < Steps; j++)
     {
-      vec3 Horizon = ReconstructViewPos(StepUV, texture(U_Depth, StepUV).r) - P;
-      float RawOcc = max(0.0, dot(normalize(Horizon), N) - DirOcclusionBase) * DirOcclusionNorm;
+      vec2 SampleUV = (floor(StepUV / TexelSize) + 0.5) * TexelSize;
+      vec3 Horizon = ReconstructViewPos(SampleUV, texture(U_Depth, SampleUV).r) - P;
 
+      float RawOcc = max(0.0, dot(normalize(Horizon), N) - DirOcclusionBase) * DirOcclusionNorm;
       float DeltaOcc = RawOcc - LastRawOcc;
+
       if (DeltaOcc > 0.0)
       {
-        float Weight = max(0.0, 1.0 - dot(Horizon, Horizon) * InvRadius2);
+        float NormDistance = length(Horizon) / Radius;
+        float Weight = 1.0 / (NormDistance * NormDistance + 1.0);
         Occlusion += DeltaOcc * Weight;
 
         LastRawOcc = RawOcc;
