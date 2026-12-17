@@ -1,0 +1,30 @@
+<RCC>
+    <qresource prefix="/">
+        <file>shaders/model/frag.glsl</file>
+        <file>shaders/model/vert.glsl</file>
+        <file>shaders/model_morph/frag.glsl</file>
+        <file>shaders/model_morph/vert.glsl</file>
+        <file>shaders/noaa/frag.glsl</file>
+        <file>shaders/noaa/vert.glsl</file>
+        <file>shaders/fxaa/frag.glsl</file>
+        <file>shaders/fxaa/vert.glsl</file>
+        <file>shaders/fxaa_pre/frag.glsl</file>
+        <file>shaders/fxaa_pre/vert.glsl</file>
+        <file>shaders/noao/frag.glsl</file>
+        <file>shaders/noao/vert.glsl</file>
+        <file>shaders/ssao_classic/frag.glsl</file>
+        <file>shaders/ssao_classic/vert.glsl</file>
+        <file>shaders/ssao_hbao/frag.glsl</file>
+        <file>shaders/ssao_hbao/vert.glsl</file>
+        <file>shaders/aofilter/frag.glsl</file>
+        <file>shaders/aofilter/vert.glsl</file>
+        <file>shaders/light_ambient/frag.glsl</file>
+        <file>shaders/light_ambient/vert.glsl</file>
+        <file>shaders/light_point/frag.glsl</file>
+        <file>shaders/light_point/vert.glsl</file>
+        <file>shaders/light_dir/frag.glsl</file>
+        <file>shaders/light_dir/vert.glsl</file>
+        <file>shaders/debug_1unorm/frag.glsl</file>
+        <file>shaders/debug_1unorm/vert.glsl</file>
+    </qresource>
+</RCC>

@@ -1,9 +1,23 @@
 #include "gltfmodel.h"
 #include <iostream>
 
+void GltfModel::createTextures()
+{
+    textures_.clear();
+    textures_.reserve(images_.size());
+
+    for (const QImage &Image : images_) {
+        auto &Texture {textures_.emplace_back(std::make_unique<QOpenGLTexture>(Image, QOpenGLTexture::GenerateMipMaps))};
+        Texture->setMinMagFilters(QOpenGLTexture::LinearMipMapLinear, QOpenGLTexture::Linear);
+        Texture->setWrapMode(QOpenGLTexture::Repeat);
+    }
+}
+
 void GltfModel::onInit(QOpenGLShaderProgram &program)
 {
     initializeOpenGLFunctions();
+
+    createTextures();
 
     vao_.create();
     vao_.bind();
@@ -42,6 +56,10 @@ void GltfModel::onInit(QOpenGLShaderProgram &program)
     trs_.setToIdentity();
     u_trs_ = program.uniformLocation("trs");
 
+    /* Samplers are always fed by the same texture units */
+    program.setUniformValue(4, GLint(AlbedoTextureUnit));
+    program.setUniformValue(5, GLint(MaterialTextureUnit));
+
     program.release();
 
     vao_.release();
@@ -49,14 +67,24 @@ void GltfModel::onInit(QOpenGLShaderProgram &program)
     ibo_.release();
 }
 
-void GltfModel::onRender(QOpenGLShaderProgram &program)
+void GltfModel::onRender(QOpenGLShaderProgram &program, const QMatrix4x4 &Transform)
 {
     program.bind();
     vao_.bind();
 
-    for (auto node : nodes_)
+    for (const Node &node : nodes_)
     {
-        program.setUniformValue(u_trs_, node.trs);
+        const MaterialData &Material {materials_[node.material]};
+
+        program.setUniformValue(0, Transform * node.trs);
+        program.setUniformValue(2, Material.Albedo);
+        program.setUniformValue(3, Material.Material);
+
+        if (Material.AlbedoImage >= 0)
+            textures_[Material.AlbedoImage]->bind(AlbedoTextureUnit);
+        if (Material.MaterialImage >= 0)
+            textures_[Material.MaterialImage]->bind(MaterialTextureUnit);
+
         void *offset = reinterpret_cast<void *>(node.indexOffset);
         glDrawElements(GL_TRIANGLES, node.indexCount, GL_UNSIGNED_INT, offset);
     }

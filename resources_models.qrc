@@ -1,0 +1,8 @@
+<RCC>
+    <qresource prefix="/">
+        <file>models/christmas_village.glb</file>
+        <file>models/coliseum.glb</file>
+        <file>models/portal_gun.glb</file>
+        <file>models/sponza.glb</file>
+    </qresource>
+</RCC>

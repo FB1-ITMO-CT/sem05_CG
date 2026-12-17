@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
-set(CMAKE_AUTORCC ON)
+set(CMAKE_AUTORCC OFF)
 
 if(QT_VERSION_MAJOR EQUAL 6)
     find_package(Qt6 REQUIRED COMPONENTS Widgets OpenGL OpenGLWidgets)
@@ -20,21 +20,20 @@ set(PROJECT_SOURCES
         main.cpp
         window.cpp
         window.h
-        textures/cat.jpg
+        camera.hpp
+        frame_buffer.hpp
+        opengl_functions.h
+        full_screen_prim.hpp
+        slider_panel.hpp
 )
 
 add_executable(itmo-gl-hw-2026
     ${PROJECT_SOURCES}
-
-    models/christmas_village.glb
-    models/coliseum.glb
-    models/portal_gun.glb
-    shaders/template.fs
-    shaders/template.vs
-
-    resources.qrc
     openglwidget.h openglwidget.cpp
 )
+
+qt_add_big_resources(APP_RESOURCES resources_models.qrc resources_shaders.qrc)
+target_sources(itmo-gl-hw-2026 PRIVATE ${APP_RESOURCES})
 
 add_subdirectory(gltfloader)
 target_link_libraries(itmo-gl-hw-2026 PRIVATE
